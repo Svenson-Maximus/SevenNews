@@ -134,7 +134,7 @@
       };
     }).sort((left, right) => right.score - left.score || right.date.localeCompare(left.date));
     return {
-      articles, topics, briefing: briefing(articles, instant), sources: edition.sources,
+      articles, topics, briefing: briefing(articles, instant), sources: edition.sources, editorial: edition.editorial,
       lastRefresh: edition.lastRefresh, refreshing: false, liveCount: edition.articles.length, library: prefs.library,
     };
   }

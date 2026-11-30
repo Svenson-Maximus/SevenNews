@@ -1,6 +1,10 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY feeds.py sevennews.py newspaper_research.py sources.json edition.json ./
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends texlive-xetex texlive-fonts-recommended \
+    && rm -rf /var/lib/apt/lists/*
+COPY feeds.py sevennews.py newspaper_content.py newspaper_research.py newspaper_pdf.py newspaper.tex ./
+COPY sources.json edition.json editorial.json ./
 COPY web ./web
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 SEVENNEWS_HOST=0.0.0.0 SEVENNEWS_DATA=/data
 RUN mkdir /data && chown 10001:10001 /data

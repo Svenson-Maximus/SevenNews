@@ -82,7 +82,7 @@ function safeLink(value) {
 const recall = createRecall({content, escapeHTML, safeLink, notify});
 const learn = createLearn({content, escapeHTML, safeLink, recall});
 const geography = createGeography({content, escapeHTML, normalized});
-const newspaper = createNewspaper({content, request, escapeHTML, safeLink, formattedDate});
+const newspaper = createNewspaper({content, request, escapeHTML, safeLink});
 
 function meta(story) {
   const parts = [story.source, formattedDate(story.date)];
@@ -167,7 +167,7 @@ function today(overview) {
   return '<div class="page-intro today-intro"><div><h1>Your briefing</h1>'
     + '</div><nav class="edition-links" aria-label="Edition utilities"><a href="#sources">' + status + '</a>'
     + '<a href="#newspaper" aria-label="Print edition">Print</a></nav></div>'
-    + newspaper.lead()
+    + newspaper.lead(overview.editorial)
     + '<aside class="workout-today"><strong>Today’s workout</strong><span id="workout-today">'
     + workouts[new Date().getDay()] + '</span></aside>'
     + '<a class="geography-link topic-geography" href="#geography"><strong>Daily geography</strong>'
@@ -280,11 +280,11 @@ function render() {
     return;
   }
   if (current.name === "newspaper") {
-    newspaper.render(overview);
+    newspaper.render(overview.editorial);
     return;
   }
   if (current.name === "philosophy") {
-    newspaper.philosophy();
+    newspaper.philosophy(overview.editorial);
     return;
   }
   if (library) {

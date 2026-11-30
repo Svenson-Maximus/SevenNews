@@ -1,0 +1,45 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=14mm,headheight=12pt,headsep=4mm,footskip=7mm]{geometry}
+\usepackage{fontspec,graphicx,multicol,ragged2e,needspace,xcolor,fancyhdr}
+\usepackage[hidelinks,unicode]{hyperref}
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{Latin Modern Mono}
+\definecolor{ink}{HTML}{262521}
+\definecolor{rulegray}{HTML}{A8A49B}
+\color{ink}
+\setlength{\columnsep}{6mm}
+\setlength{\columnseprule}{0.25pt}
+\renewcommand{\columnseprulecolor}{\color{rulegray}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\multicolsep}{10pt}
+\setlength{\emergencystretch}{2em}
+\clubpenalty=5000
+\widowpenalty=5000
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\sffamily\bfseries SEVEN.}
+\fancyhead[R]{\footnotesize\sffamily\issuedate}
+\fancyfoot[C]{\footnotesize\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.25pt}
+
+\newcommand{\category}[1]{{\footnotesize\sffamily\bfseries\MakeUppercase{#1}\par}}
+\newcommand{\sectiontitle}[1]{%
+  {\Huge\bfseries #1\par}
+  \vspace{3pt}\hrule\vspace{4pt}}
+\newcommand{\story}[3]{%
+  \par\addvspace{10pt}\Needspace{5\baselineskip}%
+  \noindent\begin{minipage}[t]{\linewidth}
+    \category{#1}
+    {\Large\bfseries #2\par}
+    {\footnotesize\sffamily #3\par}
+  \end{minipage}\par\nopagebreak[4]}
+\newcommand{\subhead}[1]{%
+  \par\addvspace{6pt}\Needspace{3\baselineskip}{\bfseries #1\par}\nopagebreak}
+\newcommand{\source}[1]{{\footnotesize\sffamily #1\par}}
+\newcommand{\featureimage}[2]{%
+  \Needspace{63mm}
+  \includegraphics[width=\linewidth,height=48mm,keepaspectratio]{#1}\par
+  \source{#2}}
+\newenvironment{newspapercolumns}{\begin{multicols}{3}\RaggedRight}{\end{multicols}}

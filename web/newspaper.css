@@ -1,89 +1,23 @@
 .daily-editorial { margin: .7rem 0 1.55rem; }
 .daily-wisdom { padding: .72rem 0; border-block: 1px solid var(--rule); }
-.daily-wisdom p + p { font: 1.3rem/1.4 var(--serif); margin-top: .26rem; }
+.daily-wisdom .wisdom-text { font: 1.3rem/1.4 var(--serif); margin-top: .26rem; }
+.daily-wisdom .story-meta { margin-top: .4rem; }
 .daily-editorial-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem 2rem; margin-top: 1rem; }
 .daily-editorial h2 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.13; margin-block: .2rem; }
 .daily-editorial .story-meta, .edition-citation .story-meta { margin-top: .3rem; margin-bottom: .48rem; }
 .daily-editorial p + p, .daily-editorial details { margin-top: .45rem; }
 .daily-editorial summary { color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
-.briefing-actions, .newspaper-tools { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
 .today-intro h1 { font-size: clamp(1.85rem, 3vw, 2.75rem); letter-spacing: -.047em; }
-.philosophy-page { max-width: 48rem; }
+.philosophy-page, .newspaper { max-width: 48rem; }
 .philosophy-page .edition-article { margin-top: 1.35rem; }
-.philosophy-page .edition-article p:not(.eyebrow):not(.edition-byline) { font: 1.12rem/1.65 var(--serif); }
-.newspaper { max-width: 56rem; margin-inline: auto; }
-.newspaper-tools { justify-content: space-between; }
+.philosophy-page .edition-article p:not(.eyebrow):not(.edition-byline):not(.edition-source) { font: 1.12rem/1.65 var(--serif); margin-block: .5rem; }
 .newspaper-note { margin: .7rem 0 1.35rem; color: var(--muted); font-size: .89rem; }
-.edition-paper { background: var(--surface); color: var(--ink); }
-.edition-sheet { padding: clamp(.9rem, 4vw, 2.4rem); border: 1px solid var(--line); margin-bottom: .85rem; }
-.edition-masthead { display: grid; justify-items: center; padding-bottom: .72rem; border-bottom: 3px double var(--rule); }
-.edition-masthead img { object-fit: contain; }
-:root[data-theme="dark"] .edition-masthead img { filter: invert(.94); }
-.edition-masthead h2 { font: 700 clamp(2.4rem, 7vw, 4.5rem)/1 var(--serif); letter-spacing: -.07em; }
-.edition-masthead p { color: var(--muted); margin-top: .18rem; }
-.edition-masthead .edition-tagline { font: italic 1.1rem/1.25 var(--serif); text-align: center; }
-.edition-wisdom { margin: 1rem 0; padding: .5rem 0; border-bottom: 1px solid var(--line); }
-.edition-wisdom h3 { font: 650 .78rem var(--sans); text-transform: uppercase; letter-spacing: .08em; }
-.edition-wisdom p { font: 1.3rem/1.4 var(--serif); margin-top: .22rem; }
-.edition-section { font: 650 1.9rem/1.08 var(--serif); padding-bottom: .48rem; margin-bottom: .9rem; border-bottom: 3px double var(--rule); }
-.edition-columns { column-count: 2; column-gap: 1.65rem; column-rule: 1px solid var(--line); }
 .edition-article, .edition-citation { margin-bottom: 1.15rem; overflow-wrap: anywhere; }
-.edition-intro { break-inside: avoid; }
 .edition-article h3, .edition-citation h3 { font: 650 1.45rem/1.12 var(--serif); margin-block: .15rem .35rem; }
-.edition-article h4 { font: 650 1.03rem/1.28 var(--serif); margin: .65rem 0 .3rem; }
-.edition-article > p:not(.eyebrow):not(.edition-byline):not(.edition-source), .edition-article blockquote { font: 1rem/1.5 var(--serif); margin-bottom: .48rem; }
 .edition-byline, .edition-source { color: var(--muted); font-size: .79rem; margin-bottom: .48rem; }
-.edition-image { margin: .6rem 0; }
-.edition-image img { display: block; width: 100%; max-height: 14rem; object-fit: contain; object-position: left center; }
-.edition-image figcaption { margin-top: .16rem; color: var(--muted); font-size: .72rem; }
-.edition-article pre { white-space: pre-wrap; font-size: .78rem; }
 .edition-citation { padding-top: .55rem; border-top: 1px solid var(--line); }
 .edition-citation h3 { font-size: 1.15rem; }
 
 @media screen and (max-width: 37rem) {
   .daily-editorial-grid { grid-template-columns: 1fr; }
-  .edition-columns { column-count: 1; }
-}
-
-@media print {
-  @page {
-    size: A4;
-    margin: 11mm 12mm 13mm;
-    @bottom-center { content: "SEVEN.  ·  " counter(page); color: #555; font: 8pt Georgia, serif; }
-  }
-  html:has(.newspaper), body:has(.newspaper) { background: #fff; color: #161616; }
-  body:has(.newspaper) .site-header, body:has(.newspaper) .footer, body:has(.newspaper) .skip,
-  body:has(.newspaper) #search-form, body:has(.newspaper) #toast, .newspaper-tools, .newspaper-note { display: none !important; }
-  body:has(.newspaper) .content, .newspaper { width: 100%; max-width: none; min-height: 0; padding: 0; margin: 0; }
-  .edition-paper { --ink: #161616; --muted: #414141; --brand: #252525; --rule: #555; --line: #c4c4c4; background: #fff; color: var(--ink); }
-  .edition-sheet { border: 0; padding: 0; margin: 0; }
-  .edition-sheet + .edition-sheet { break-before: page; }
-  .edition-flow { break-before: page; column-count: 2; column-gap: 8mm; column-rule: 1px solid var(--line); }
-  .edition-flow .edition-sheet + .edition-sheet { break-before: auto; margin-top: 5mm; }
-  .edition-flow .edition-columns { column-count: auto; }
-  .edition-flow .edition-section { font-size: 17pt; }
-  .edition-masthead { padding-bottom: 3mm; }
-  :root[data-theme="dark"] .edition-masthead img { filter: none; }
-  .edition-masthead h2 { font-size: 45pt; }
-  .edition-masthead p { font-size: 9pt; }
-  .edition-masthead .edition-tagline { font-size: 11pt; }
-  .edition-section { font-size: 23pt; margin-bottom: 3mm; break-after: avoid; break-inside: avoid; }
-  .edition-wisdom { margin: 4mm 0; padding: 2mm 0; }
-  .edition-wisdom p { font-size: 15pt; }
-  .edition-columns { column-count: 2; column-gap: 8mm; }
-  .edition-front .edition-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .edition-front .edition-citation { grid-column: 1 / -1; }
-  .edition-article, .edition-citation { margin: 0 0 4mm; }
-  .edition-article h3 { font-size: 15pt; }
-  .edition-article h4 { font-size: 10.5pt; }
-  .edition-article p, .edition-article blockquote { orphans: 3; widows: 3; }
-  .edition-article > p:not(.eyebrow):not(.edition-byline):not(.edition-source), .edition-article blockquote { font-size: 9.8pt; line-height: 1.31; margin-bottom: 1.35mm; }
-  .edition-article h3, .edition-article h4, .edition-article .eyebrow, .edition-article .edition-byline { break-after: avoid; break-inside: avoid; }
-  .edition-article .eyebrow, .edition-citation .eyebrow, .edition-byline, .edition-source { font-size: 8pt; }
-  .edition-citation, .edition-image { break-inside: avoid; }
-  .edition-citation h3 { font-size: 10.5pt; }
-  .edition-citation .story-meta, .edition-citation .field-hint { font-size: 8pt; }
-  .edition-image img { max-height: 50mm; }
-  .edition-image figcaption { font-size: 7.5pt; }
-  .edition-paper a { color: inherit; }
 }

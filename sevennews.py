@@ -19,6 +19,8 @@ from xml.etree.ElementTree import ParseError
 
 import feeds
 from newspaper_research import research_for
+from newspaper_content import complete_stories, edition_day, editorial_for
+from newspaper_pdf import compile_pdf
 
 
 ROOT = Path(__file__).resolve().parent
@@ -43,7 +45,6 @@ STATIC_FILES = {
     "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
     "/geography.js": ("geography.js", "text/javascript; charset=utf-8"),
     "/geography-data.json": ("geography-data.json", "application/json; charset=utf-8"),
-    "/editorial.js": ("editorial.js", "text/javascript; charset=utf-8"),
     "/newspaper.js": ("newspaper.js", "text/javascript; charset=utf-8"),
     "/newspaper.css": ("newspaper.css", "text/css; charset=utf-8"),
     "/archaeopteryx.jpg": ("archaeopteryx.jpg", "image/jpeg"),
@@ -210,6 +211,8 @@ class SevenNews:
         directory.mkdir(parents=True, exist_ok=True)
         self.database = directory / "sevennews.sqlite"
         self.refresh_lock = threading.Lock()
+        self.newspaper_lock = threading.Lock()
+        self.newspaper_cache = None
         self.library = feeds.clean_url(os.environ.get("SEVENNEWS_LIBRARY_URL", ""))
         self.email = os.environ.get("SEVENNEWS_UNPAYWALL_EMAIL", "").strip()
         self.origin = configured_origin(os.environ.get("SEVENNEWS_ORIGIN", ""))
@@ -269,6 +272,7 @@ class SevenNews:
         return article
 
     def overview(self):
+        instant = datetime.now(timezone.utc)
         with self.connect() as db:
             articles = self.articles(db)
             topics = [dict(row) for row in db.execute("SELECT id, name, keywords, boost FROM topic ORDER BY id")]
@@ -300,7 +304,8 @@ class SevenNews:
                     "language": src["language"], **status.get("sources", {}).get(src["id"], {})} for src in SOURCE_LIST]
         return {
             "articles": cards,
-            "briefing": build_briefing(cards, datetime.now(timezone.utc)),
+            "briefing": build_briefing(cards, instant),
+            "editorial": editorial_for(edition_day(instant)),
             "topics": [{**topic, "count": counts[topic["id"]]} for topic in topics],
             "sources": sources, "lastRefresh": status.get("at"), "refreshing": self.refresh_lock.locked(),
             "library": library["value"] if library else self.library,
@@ -428,6 +433,9 @@ class SevenNews:
     def print_story(self, article_id):
         with self.connect() as db:
             article = self.find_article(db, article_id)
+        return self.complete_print_story(article)
+
+    def complete_print_story(self, article):
         if article is None or article.get("starter") or article.get("locked") or article.get("kind") != "Article":
             return None
         hosts = SOURCES[article["source_id"]]["hosts"]
@@ -435,6 +443,22 @@ class SevenNews:
         if reading["mode"] != "full":
             return None
         return {**article_card(article), "url": article["url"], **reading}
+
+    def newspaper(self):
+        with self.newspaper_lock:
+            instant = datetime.now(timezone.utc)
+            day = edition_day(instant)
+            with self.connect() as db:
+                refresh = db.execute("SELECT value FROM meta WHERE key = 'refresh'").fetchone()
+                disliked = frozenset(row["id"] for row in db.execute("SELECT id FROM feedback WHERE rating < 0"))
+                key = (day, refresh["value"] if refresh else "", disliked)
+                if self.newspaper_cache and self.newspaper_cache[0] == key:
+                    return self.newspaper_cache[1]
+                articles = [story for story in self.articles(db) if story["id"] not in disliked]
+            stories = complete_stories(articles, instant, self.complete_print_story)
+            pdf = compile_pdf(day, stories, research_for(day)["paper"])
+            self.newspaper_cache = (key, pdf)
+            return pdf
 
 
 class RequestHandler(BaseHTTPRequestHandler):
@@ -489,7 +513,13 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.json(self.app.overview())
             return
         if path == "/api/research":
-            self.json(research_for(datetime.now(timezone.utc).date()))
+            self.json(research_for(edition_day(datetime.now(timezone.utc))))
+            return
+        if path == "/edition.pdf":
+            try:
+                self.send(self.app.newspaper(), "application/pdf")
+            except RuntimeError as error:
+                self.json({"error": str(error)}, 503)
             return
         printable = re.fullmatch(r"/api/print-article/([a-f0-9]{24})", path)
         if printable:

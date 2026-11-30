@@ -200,13 +200,15 @@ class DailyBriefingTest(unittest.TestCase):
             "saved": True, "rating": 1,
         }
         other = {**source, "id": "other", "name": "Other"}
-        edition = public_edition([(source, [article], ""), (other, [{**article, "id": "2"}], "")], self.instant)
+        with patch("build_pages.research_for", return_value={}):
+            edition = public_edition([(source, [article], ""), (other, [{**article, "id": "2"}], "")], self.instant)
         published, headline = edition["articles"]
         self.assertEqual(published["summary"], "Licensed feed excerpt.")
         self.assertEqual(headline["summary"], "")
         self.assertNotIn("feed_blocks", published)
         self.assertNotIn("saved", published)
         self.assertNotIn("rating", published)
+        self.assertTrue(edition["editorial"]["wisdom"]["author"])
 
 
 if __name__ == "__main__":

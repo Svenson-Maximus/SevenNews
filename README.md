@@ -20,7 +20,7 @@ The app also runs directly on Python 3.12 or newer, with no packages to install:
 python sevennews.py
 ```
 
-The direct Python launch stores your data in `.data/`. To move to a different port, set `SEVENNEWS_PORT` before launching.
+The direct Python launch stores your data in `.data/`. To move to a different port, set `SEVENNEWS_PORT` before launching. Install XeLaTeX and the standard TeX Live LaTeX packages for PDF generation. Docker includes them.
 
 ## Use the reader
 
@@ -30,8 +30,9 @@ The direct Python launch stores your data in `.data/`. To move to a different po
 - In **Recall → Spanish**, add a Spanish phrase and its English meaning or start with eight everyday phrases. Switch between **English → Spanish** and **Spanish → English** to review. Each direction follows its own spaced review schedule.
 - **Learn** has a rotating deep read and reference material on AI, computer science, paleontology, science, world history, and Switzerland. Search English Wikipedia or tap a followed topic to look it up. Use **Practice recall** to make a card from a Wikipedia article. The reader requests Wikipedia text directly from Wikimedia in your browser and links to the original for citations, images, and tables. Reference collections such as the historical dictionary and OpenStax open on their own sites. **Learning in the news** opens the latest news for those subjects.
 - **Today’s workout** is on the front page. The weekly plan runs upper-body strength on Monday and Thursday, lower-body strength on Tuesday and Friday, cardio on Wednesday and Saturday, and stretching on Sunday. It follows your device’s local date.
-- **Print** opens a personal A4 newspaper. Choose **Print / Save PDF** to save or print it through your browser. The front page starts with wisdom, a book summary, and philosophy, with a link to recent research. The private reader checks publishers for full news stories and selects at most two AI and computer science stories and two world stories. If a category has no suitable complete story, it uses a labeled background feature where available. The public site offers a reading edition and a link to the private reader. Generated PDFs stay on your device.
-- **Archive.** The public news snapshot covers up to the past seven days as reported by the source feeds. The private reader stores collected metadata in SQLite without an automatic expiry and shows the newest 900 stories plus any saved stories. Full text enters the local cache when the ordinary reader opens an accessible story. Daily PDFs are saved through your browser’s print dialog.
+- **Print → Open PDF** opens an A4 newspaper typeset with XeLaTeX in three columns at 10 pt. It starts with attributed daily wisdom, a book summary, and philosophy. The private reader selects complete articles, including up to two AI and computer science stories and two world stories. Long history and fossil articles can continue across pages. A labeled background feature fills an unavailable news slot where available.
+- **Research paper of the day** includes the authors’ abstract and conclusion plus a DOI link to the full paper. The selection looks for cited, openly licensed work from the past year in selected computer science and machine learning journals. Recent philosophy research is linked in **Philosophy**.
+- **Archive.** The public news snapshot covers up to the past seven days as reported by the source feeds. The private reader stores collected metadata in SQLite without an automatic expiry and shows the newest 900 stories plus any saved stories. Full text enters the local cache when the ordinary reader opens an accessible story. Use your PDF viewer to save a daily edition to keep it.
 - **Geography** asks where a named place is. Tap the map, then give its capital or local equivalent and estimate its population. Use a whole count or add `m` for millions. The map has regional views, zoom, and dots for small places. The daily rotation includes 198 entries, covering the 193 UN members, both UN observer states, Kosovo, Taiwan, and the Gaza Strip as a separate geography entry within the State of Palestine. Population answers show their date and source. The map uses [Natural Earth](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/) boundaries. Run `python build_geography.py` to regenerate the bundled data.
 - **Today** shows 42 distinct stories by default when enough are available. It starts with stories published over the past 24 hours, gives Switzerland, world news, and learning each a section, and fills gaps with clearly labeled stories from earlier in the week. **Show more stories** reveals additional new articles in batches of 24. Use **More like this**, **Less like this**, and **Save** in the article reader.
 - **Feed sources** lists refresh results. The app checks feeds at startup and every 30 minutes. **Refresh** requests an immediate check. The reader shows a labeled starter edition before it gets live feed items.
@@ -45,14 +46,14 @@ The source list is in `sources.json`. The app uses Python's standard library and
 
 The public edition is scheduled to rebuild from publisher feeds every two hours through GitHub Actions. **Scheduled** opens Feed sources, which shows the last publish time. In repository settings, select **GitHub Actions** as the Pages source, then run **Publish SevenNews** for the first deployment.
 
-To build and preview that edition locally, run:
+To build and preview that edition locally, have `xelatex` on your PATH and run:
 
 ```sh
 python build_pages.py
 python -m http.server 8081 --bind 127.0.0.1 --directory dist
 ```
 
-Open [localhost:8081](http://localhost:8081/). Topics, saved articles, ratings, and the library link are stored in each browser. The public edition publishes headlines, links, and [permitted Heise feed excerpts](https://www.heise.de/news-extern/news.html). The full story opens at its publisher. The build reads from publisher feeds and uses a fixed set of output files.
+Open [localhost:8081](http://localhost:8081/). Topics, saved articles, ratings, and the library link are stored in each browser. The public edition publishes headlines, links, and [permitted Heise feed excerpts](https://www.heise.de/news-extern/news.html). The public PDF contains original features and openly licensed text. The private reader prepares a personal PDF with complete accessible publisher articles.
 
 ## Read on your phone
 

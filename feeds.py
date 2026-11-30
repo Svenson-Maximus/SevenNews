@@ -368,6 +368,8 @@ def article_body(article, hosts, unpaywall_email, *, printable=False):
         if not blocks:
             return {"mode": "preview", "blocks": []}
         reading = {"mode": "full", "blocks": blocks}
+        if printable and parser.metadata.get("author"):
+            reading["author"] = parser.metadata["author"]
         if printable and article["category"] == "Paleontology":
             image = clean_url(parser.metadata.get("og:image", ""))
             if allowed_url(image, FOSSIL_IMAGE_HOSTS):
