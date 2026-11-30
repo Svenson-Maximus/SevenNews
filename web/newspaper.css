@@ -7,6 +7,7 @@
 .daily-editorial .story-meta, .edition-citation .story-meta { margin-top: .3rem; margin-bottom: .48rem; }
 .daily-editorial p + p, .daily-editorial details { margin-top: .45rem; }
 .daily-editorial summary { color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
+.briefing-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
 .today-intro h1 { font-size: clamp(1.85rem, 3vw, 2.75rem); letter-spacing: -.047em; }
 .philosophy-page, .newspaper { max-width: 48rem; }
 .philosophy-page .edition-article { margin-top: 1.35rem; }
