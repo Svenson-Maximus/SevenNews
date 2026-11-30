@@ -183,8 +183,18 @@
       }
     }
     if (url === "/api/library") {
-      if (input.url && !/^https:\/\/[^/@]+/i.test(input.url)) throw new Error("Enter a library URL beginning with https://.");
-      prefs.library = input.url;
+      if (typeof input.url !== "string" || input.url.length > 1000) {
+        throw new Error("Enter an HTTPS URL for your university library.");
+      }
+      const value = input.url.trim();
+      let portal;
+      if (value) {
+        try { portal = new URL(value); } catch {}
+        if (portal?.protocol !== "https:" || portal.username || portal.password || portal.port) {
+          throw new Error("Enter a public HTTPS URL for your university library.");
+        }
+      }
+      prefs.library = portal?.href || "";
     }
     saveProfile(prefs);
     return {ok: true};

@@ -159,14 +159,14 @@ function today(overview) {
   const extra = briefing.extra.slice(0, state.expanded).map(id => byId.get(id));
   const left = briefing.extra.length - extra.length;
   const updated = overview.sources.some(source => source.count > 0);
-  const status = window.sevenNewsPages ? "Scheduled edition"
+  const status = window.sevenNewsPages ? "Scheduled"
     : overview.liveCount ? (updated ? "Live feeds" : "Cached feeds") : "Starter edition";
   const hero = lead ? '<div class="lead">' + card(lead, true) + voteCard(lead) + "</div>" : "";
   const moreButton = left ? '<div class="briefing-more"><button type="button" class="button secondary" data-action="more-stories">'
     + "Show " + Math.min(left, ADDITIONAL_PAGE_SIZE) + " more " + (left === 1 ? "story" : "stories") + "</button></div>" : "";
   return '<div class="page-intro today-intro"><div><h1>Your briefing</h1>'
-    + '</div><div class="briefing-actions"><a class="edition-status" href="#sources">' + status + '</a>'
-    + '<a class="button secondary" href="#newspaper">Print edition</a></div></div>'
+    + '</div><nav class="edition-links" aria-label="Edition utilities"><a href="#sources">' + status + '</a>'
+    + '<a href="#newspaper" aria-label="Print edition">Print</a></nav></div>'
     + newspaper.lead()
     + '<aside class="workout-today"><strong>Today’s workout</strong><span id="workout-today">'
     + workouts[new Date().getDay()] + '</span></aside>'
@@ -222,16 +222,23 @@ function sourcesPage(overview) {
     ? " Edition published " + formattedDate(overview.lastRefresh, {
       day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short",
     }) + "." : "";
-  return '<div class="page-intro"><div><h1>Feed sources</h1><p>' + escapeHTML(status + updated) + '</p></div></div><div class="settings-layout">'
+  const cadence = window.sevenNewsPages ? "GitHub Pages is scheduled to rebuild the edition every two hours."
+    : "The private reader checks feeds every 30 minutes.";
+  const library = safeLink(overview.library);
+  return '<div class="page-intro"><div><h1>Feed sources</h1><p>' + escapeHTML(cadence + " " + status + updated)
+    + '</p></div></div><div class="settings-layout sources-layout">'
     + '<ul class="source-list">' + overview.sources.map(source =>
       '<li><div><strong>' + escapeHTML(source.name) + '</strong><p class="topic-meta">' + escapeHTML(source.category) + " · "
       + escapeHTML(source.language.toUpperCase()) + '</p></div><span class="' + (source.error ? "muted" : "") + '">'
       + escapeHTML(source.error || (source.count === undefined ? "Waiting" : source.count + " articles")) + "</span></li>").join("")
-    + '</ul><section class="topic-panel"><h2>University access</h2><form id="library-form">'
-    + '<label for="library-url">Library sign-in or search URL</label><input type="url" id="library-url" name="url" maxlength="1000"'
-    + ' placeholder="https://…" value="' + escapeHTML(overview.library) + '">'
-    + '<p class="field-hint">This link opens papers that require university access.</p>'
-    + '<div class="topic-form-actions"><button class="button primary" type="submit">Save library link</button></div>'
+    + '</ul><section class="topic-panel" id="university-access"><h2 tabindex="-1">University access</h2><form id="library-form">'
+    + '<label for="library-url">University library URL</label><input type="url" id="library-url" name="url" maxlength="1000"'
+    + ' placeholder="https://…" aria-describedby="library-hint" value="' + escapeHTML(overview.library) + '">'
+    + '<p class="field-hint" id="library-hint">Save your library’s access page. Sign in there with your university account '
+    + 'or Switch edu-ID. An active session can be reused in the same browser.</p>'
+    + '<div class="topic-form-actions"><button class="button primary" type="submit">Save library link</button>'
+    + (library ? '<a class="button secondary" href="' + library + '" target="_blank" rel="noopener noreferrer">Open library</a>' : "")
+    + '</div>'
     + '</form></section></div>';
 }
 
@@ -335,7 +342,7 @@ function renderReader(story) {
     return "<" + tag + (block.type === "bullet" ? ' class="bullet"' : "") + ">"
       + escapeHTML(block.text) + "</" + tag + ">";
   }).join("");
-  const library = story.kind !== "Article" && ["restricted", "preview"].includes(story.mode);
+  const library = story.mode === "restricted" || (story.mode === "preview" && story.kind !== "Article");
   const libraryURL = library && safeLink(state.overview.library);
   const modes = {briefing: "Starter briefing", paper: "Open paper", restricted: "Subscription required", preview: "Article preview", link: "Publisher article"};
   const coverage = story.coverage.map(item => {
@@ -358,8 +365,9 @@ function renderReader(story) {
     + blocks + (story.reason ? '<p class="reader-note">' + escapeHTML(story.reason) + "</p>" : "") + "</div>"
     + (story.pdf ? '<div class="paper-box"><button type="button" class="button primary" data-action="show-pdf">Read the PDF</button>'
       + '<p class="reader-note" id="paper-status" role="status"></p></div>' : "")
-    + (libraryURL ? '<p><a class="button primary" href="' + libraryURL + '" target="_blank" rel="noopener noreferrer">Open via university</a></p>'
-      : library && story.kind !== "Article" ? '<p class="reader-note">Search for the paper by title or add a library link in Feed sources.</p>' : "")
+    + (libraryURL ? '<p><a class="button secondary" href="' + libraryURL + '" target="_blank" rel="noopener noreferrer">Open university library</a></p>'
+      + '<p class="reader-note">Search the library for the title or DOI.</p>'
+      : library ? '<p><button class="button secondary" type="button" data-action="library-setup">Set up university access</button></p>' : "")
     + (coverage || related ? '<section class="coverage" id="coverage"><h2>Compare coverage</h2><ul>' + coverage + related + "</ul></section>" : "")
     + (sourceURL ? '<p class="reader-source"><a '
       + (window.sevenNewsPages ? 'class="button primary" ' : "") + 'href="' + sourceURL
@@ -426,6 +434,7 @@ window.addEventListener("hashchange", () => {
   render();
   if (["recall", "learn", "geography", "philosophy"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
   window.scrollTo(0, 0);
+  if (location.hash === "#sources/university") content.querySelector("#university-access h2")?.focus();
 });
 
 document.addEventListener("visibilitychange", () => {
@@ -453,6 +462,11 @@ document.addEventListener("click", async event => {
   try {
     if (action === "read" || action === "coverage") await openStory(id, action === "coverage");
     if (action === "close-reader") reader.close();
+    if (action === "library-setup") {
+      reader.close();
+      if (location.hash === "#sources/university") content.querySelector("#university-access h2")?.focus();
+      else location.hash = "sources/university";
+    }
     if (action === "recall-article" && state.article) {
       recall.fromArticle(state.article);
       reader.close();

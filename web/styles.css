@@ -178,21 +178,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .page-intro p:not(.eyebrow) { color: var(--muted); margin-top: .6rem; }
 .eyebrow { color: var(--brand); font-size: .82rem; font-weight: 650; letter-spacing: .11em; text-transform: uppercase; }
 .page-intro .eyebrow { margin-bottom: .46rem; }
-.edition-status {
-  display: inline-flex;
-  align-items: center;
-  align-self: end;
-  min-height: 2rem;
-  padding: .25rem .7rem;
-  margin-bottom: .24rem;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-  color: var(--muted);
-  white-space: nowrap;
-  font-size: .875rem;
-  text-decoration: none;
-}
-.edition-status:hover { color: var(--brand-strong); background: var(--pale); }
+.edition-links { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; }
+.edition-links a { display: inline-flex; align-items: center; min-height: 2.5rem; color: var(--muted); font-size: .8rem; text-decoration: none; }
+.edition-links a:hover, .edition-links a:focus-visible { color: var(--ink); text-decoration: underline; }
 .workout-today { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .9rem; padding-bottom: .6rem; }
 .workout-today strong { font: 700 1.1rem var(--serif); }
 .workout-today span { color: var(--muted); font-size: .92rem; }
@@ -470,6 +458,7 @@ dialog::backdrop { background: var(--backdrop); }
   .masthead { padding-block: .85rem .5rem; }
   .navigation { gap: 1.1rem; justify-content: flex-start; }
   .front-layout, .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .sources-layout #university-access { grid-row: 1; }
   .topic-sidebar { grid-row: 1; padding: 0 0 .6rem; border: 0; }
   .topic-sidebar ul { display: flex; flex-wrap: wrap; gap: .15rem .85rem; }
   .topic-sidebar li { border: 0; padding: .1rem 0; }
@@ -482,7 +471,6 @@ dialog::backdrop { background: var(--backdrop); }
   .brand { grid-column: 1 / -1; grid-row: 1; justify-self: center; max-width: 100%; }
   .masthead-date { align-self: center; padding: 0; }
   .page-intro { align-items: start; flex-direction: column; gap: .3rem; }
-  .edition-status { align-self: start; }
   .lead, .story-grid, .learn-shelves, .geo-fields { grid-template-columns: minmax(0, 1fr); }
   .geography-link span:not([aria-hidden]) { flex-basis: 100%; order: 1; }
   .vote-card { width: 100%; }

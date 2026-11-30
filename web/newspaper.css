@@ -8,7 +8,6 @@
 .daily-editorial summary { color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
 .briefing-actions, .newspaper-tools { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
 .today-intro h1 { font-size: clamp(1.85rem, 3vw, 2.75rem); letter-spacing: -.047em; }
-.briefing-actions .edition-status { margin-bottom: 0; }
 .philosophy-page { max-width: 48rem; }
 .philosophy-page .edition-article { margin-top: 1.35rem; }
 .philosophy-page .edition-article p:not(.eyebrow):not(.edition-byline) { font: 1.12rem/1.65 var(--serif); }
