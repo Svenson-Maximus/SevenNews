@@ -281,7 +281,13 @@ select { appearance: none; padding-right: 2.1rem; background-image: linear-gradi
 .topic-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .68rem; margin-top: .68rem; }
 .danger, .form-status { color: var(--danger); }
 .recall-page { max-width: 42rem; }
+.recall-decks { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.recall-decks a { padding-block: .45rem; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 650; text-decoration: none; }
+.recall-decks a:hover, .recall-decks a[aria-current] { color: var(--brand); border-bottom-color: var(--brand); }
 .recall-nav { margin-bottom: 1rem; }
+.recall-direction { margin-bottom: .8rem; font-size: .93rem; }
+.recall-direction a { padding: .25rem .5rem; border: 1px solid var(--line); border-radius: .36rem; }
+.recall-direction a[aria-current] { background: var(--pale); border-color: var(--brand); text-decoration: none; }
 .recall-panel { padding: clamp(1rem, 4vw, 1.6rem); overflow-wrap: anywhere; }
 .recall-panel h2 + p, .recall-panel .story-meta + h2, .recall-panel h2 + form { margin-top: .6rem; }
 .recall-panel textarea { font: inherit; resize: vertical; }

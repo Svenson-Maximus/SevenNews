@@ -242,7 +242,7 @@ function render() {
     else link.removeAttribute("aria-current");
   });
   if (current.name === "recall") {
-    recall.render(current.parameter);
+    recall.render();
     return;
   }
   const articles = overview.articles;
