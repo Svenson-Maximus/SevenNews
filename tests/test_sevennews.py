@@ -1,0 +1,211 @@
+import json
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta, timezone
+from html import escape
+from pathlib import Path
+from threading import Thread
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from build_pages import public_edition
+from feeds import allowed_url
+from sevennews import RequestHandler, SevenNews, ThreadingHTTPServer, build_briefing, configured_origin
+
+
+def atom_fixture():
+    words = ("A software engineer explains the implementation, profiling results and trade-offs "
+             "while comparing the new compiler with the existing implementation. ") * 9
+    body = ('<article><p>' + words + '</p><div class="ad-container"><p>AD_SENTINEL</p></div>'
+            '<pre>for line in stream:\n    print(line)</pre><script>TRACKING_SENTINEL</script></article>')
+    return (
+        '<feed xmlns="http://www.w3.org/2005/Atom">'
+        '<entry><title>Compiler design for the next generation</title>'
+        '<link href="https://www.heise.de/news/compiler.html?utm_source=debug"/>'
+        '<updated>' + date.today().isoformat() + 'T08:00:00Z</updated>'
+        '<summary>Research about software compilers</summary><category term="Informatik"/>'
+        '<content type="html">' + escape(body) + '</content></entry>'
+        '<entry><title>heise+ | Restricted report</title><link href="https://www.heise.de/news/restricted.html"/>'
+        '<content type="html">' + escape(body) + '</content></entry>'
+        '<entry><title>Anzeige: Paid placement</title><link href="https://www.heise.de/news/ad.html"/></entry>'
+        '<entry><title>URL outside the publisher</title><link href="https://localhost/private"/></entry>'
+        '</feed>'
+    ).encode()
+
+
+class SevenNewsTest(unittest.TestCase):
+    def setUp(self):
+        local_data = Path(".data")
+        local_data.mkdir(exist_ok=True)
+        directory = tempfile.TemporaryDirectory(dir=local_data)
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name)
+        self.app = SevenNews(self.path)
+        handler = type("TestHandler", (RequestHandler,), {"app": self.app})
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = Thread(target=self.server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+
+    def api(self, route, data=None, headers=None):
+        options = {"headers": dict(headers or {})}
+        if data is not None:
+            options["data"] = json.dumps(data).encode()
+            options["headers"]["Content-Type"] = "application/json"
+        with urlopen(Request(self.base + route, **options), timeout=8) as response:
+            return json.load(response)
+
+    def refresh_fixture(self):
+        fixture = atom_fixture()
+
+        def fetch(url, *args):
+            if "heise-Rubrik-IT" in url:
+                return fixture, "application/atom+xml", "utf-8"
+            return b"<rss><channel></channel></rss>", "application/rss+xml", "utf-8"
+
+        with patch("feeds.fetch", side_effect=fetch):
+            self.assertTrue(self.app.refresh_lock.acquire(blocking=False))
+            self.app.refresh()
+        return self.api("/api/overview")
+
+    def test_topic_priority_ranks_and_persists(self):
+        live = self.refresh_fixture()
+        compiler = next(story for story in live["articles"] if story["title"].startswith("Compiler"))
+        self.assertEqual(compiler["topics"], [2])
+        self.api("/api/topics", {"action": "add", "name": "Compilers", "keywords": "Compiler, Übersetzer", "boost": 1})
+        added = next(topic for topic in self.api("/api/overview")["topics"] if topic["name"] == "Compilers")
+        self.assertEqual(added["count"], 1)
+        self.api("/api/topics", {**added, "action": "update", "boost": 3})
+        updated = self.api("/api/overview")
+        self.assertGreater(next(story for story in updated["articles"] if story["id"] == compiler["id"])["score"], compiler["score"])
+        restored = SevenNews(self.path).overview()
+        self.assertEqual(next(topic for topic in restored["topics"] if topic["id"] == added["id"])["boost"], 3)
+        with self.assertRaises(HTTPError) as error:
+            self.api("/api/topics", {"action": "add", "name": " COMPILERS ", "boost": 2})
+        self.assertEqual(error.exception.code, 400)
+        self.api("/api/topics", {"action": "delete", "id": added["id"]})
+        self.assertFalse(any(topic["id"] == added["id"] for topic in self.api("/api/overview")["topics"]))
+
+    def test_feed_refresh_and_article_reader(self):
+        live = self.refresh_fixture()
+        self.assertEqual(live["liveCount"], 2)
+        compiler = next(story for story in live["articles"] if story["title"].startswith("Compiler"))
+        self.api("/api/feedback", {"id": compiler["id"], "saved": True, "rating": 1})
+        updated = next(story for story in self.api("/api/overview")["articles"] if story["id"] == compiler["id"])
+        self.assertTrue(updated["saved"])
+        self.assertEqual(updated["rating"], 1)
+        full_story = self.api("/api/article/" + compiler["id"])
+        self.assertEqual(full_story["mode"], "full")
+        self.assertNotIn("utm_", full_story["url"])
+        self.assertNotIn("SENTINEL", str(full_story["blocks"]))
+        self.assertIn({"type": "code", "text": "for line in stream:\n    print(line)"}, full_story["blocks"])
+        restricted = next(story for story in live["articles"] if story["title"].startswith("heise+"))
+        respective_story = self.api("/api/article/" + restricted["id"])
+        self.assertEqual(respective_story["mode"], "restricted")
+        self.assertEqual(respective_story["blocks"], [])
+        self.assertEqual(respective_story["summary"], "")
+        self.assertFalse(allowed_url("https://www.heise.de.attacker.example/news", ("heise.de",)))
+
+    def test_starter_edition_and_library_link(self):
+        self.assertIn(b"SevenNews", urlopen(self.base, timeout=8).read())
+        state = self.api("/api/overview")
+        self.assertEqual([topic["name"] for topic in state["topics"]], ["AI", "Computer science", "Paleontology"])
+        vote = next(story for story in state["articles"] if story.get("vote"))
+        self.assertEqual(len(self.api("/api/article/" + vote["id"])["coverage"]), 3)
+        paper = next(story for story in state["articles"] if story["source"] == "arXiv")
+        pdf_path = self.api("/api/article/" + paper["id"])["pdf"]
+        self.assertEqual(pdf_path, "/api/pdf/" + paper["id"])
+        with patch("feeds.fetch", return_value=(b"%PDF-1.7 test data", "application/pdf", None)):
+            with urlopen(self.base + pdf_path, timeout=8) as response:
+                self.assertEqual(response.headers.get_content_type(), "application/pdf")
+                self.assertTrue(response.read().startswith(b"%PDF-"))
+        self.api("/api/library", {"url": "https://library.ethz.ch/en/"})
+        self.assertEqual(self.api("/api/overview")["library"], "https://library.ethz.ch/en/")
+
+    def test_private_proxy_uses_the_configured_https_origin(self):
+        host = "sevennews.example.ts.net"
+        origin = "https://" + host
+        with self.assertRaises(HTTPError) as error:
+            self.api("/api/overview", headers={"Host": host})
+        self.assertEqual(error.exception.code, 403)
+        self.app.origin = configured_origin(origin + "/")
+        self.assertEqual(len(self.api("/api/overview", headers={"Host": host})["topics"]), 3)
+        payload = {"url": "https://library.ethz.ch/en/"}
+        self.api("/api/library", payload, {"Host": host, "Origin": origin})
+        self.api("/api/library", payload, {
+            "X-Forwarded-Host": host, "X-Forwarded-Proto": "https", "Origin": origin,
+        })
+        with self.assertRaises(HTTPError) as error:
+            self.api("/api/library", payload, {"Host": host, "Origin": "https://example.org"})
+        self.assertEqual(error.exception.code, 403)
+        with self.assertRaises(HTTPError) as error:
+            self.api("/api/library", payload, {
+                "X-Forwarded-Host": "another.example.ts.net", "X-Forwarded-Proto": "https", "Origin": origin,
+            })
+        self.assertEqual(error.exception.code, 403)
+
+
+class DailyBriefingTest(unittest.TestCase):
+    instant = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
+
+    def story(self, index, category="Technology", hours_ago=1):
+        return {
+            "id": str(index),
+            "title": f"Story {index}",
+            "source": f"Source {index % 4}",
+            "date": (self.instant - timedelta(hours=hours_ago)).isoformat(),
+            "category": category,
+            "topics": [],
+        }
+
+    def test_42_distinct_fresh_stories_with_space_for_each_section(self):
+        cards = [self.story(i) for i in range(55)]
+        cards += [self.story(i, "Switzerland") for i in range(55, 70)]
+        cards += [self.story(i, "World") for i in range(70, 85)]
+        cards += [self.story(i, "Science") for i in range(85, 100)]
+        cards.append({**cards[0], "id": "duplicate", "source": "Syndicator", "title": "Story 0!"})
+        briefing = build_briefing(cards, self.instant)
+        sections = briefing["sections"]
+        self.assertEqual([len(group) for group in sections.values()], [9, 11, 8, 14])
+        self.assertEqual(briefing["freshCount"], 42)
+        self.assertEqual(briefing["availableFresh"], 100)
+        selected = set().union(*sections.values())
+        self.assertEqual(len(selected), 42)
+        self.assertEqual(len(briefing["extra"]), 58)
+        self.assertTrue(selected.isdisjoint(briefing["extra"]))
+        self.assertNotIn("duplicate", briefing["extra"])
+        self.assertEqual(briefing["earlier"], [])
+
+    def test_quiet_days_fill_with_labeled_recent_stories(self):
+        cards = [self.story(i) for i in range(18)]
+        cards += [self.story(i, "Science", hours_ago=48) for i in range(18, 55)]
+        cards.append(self.story(55, "History", hours_ago=300))
+        briefing = build_briefing(cards, self.instant)
+        self.assertEqual(briefing["freshCount"], 18)
+        self.assertEqual(len(briefing["earlier"]), 24)
+        self.assertNotIn("55", briefing["earlier"])
+        self.assertEqual(briefing["extra"], [])
+
+    def test_public_edition_exports_only_public_story_fields(self):
+        source = {"id": "heise-it", "name": "heise online IT", "category": "Technology", "language": "de"}
+        article = {
+            **self.story(1), "kind": "Article", "url": "https://www.heise.de/news/example.html",
+            "summary": "Licensed feed excerpt.", "locked": False, "tags": [],
+            "feed_blocks": [{"type": "p", "text": "Private reader body"}],
+            "saved": True, "rating": 1,
+        }
+        other = {**source, "id": "other", "name": "Other"}
+        edition = public_edition([(source, [article], ""), (other, [{**article, "id": "2"}], "")], self.instant)
+        published, headline = edition["articles"]
+        self.assertEqual(published["summary"], "Licensed feed excerpt.")
+        self.assertEqual(headline["summary"], "")
+        self.assertNotIn("feed_blocks", published)
+        self.assertNotIn("saved", published)
+        self.assertNotIn("rating", published)
+
+
+if __name__ == "__main__":
+    unittest.main()

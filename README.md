@@ -1,0 +1,64 @@
+# SevenNews
+
+SevenNews is a private news briefing and article reader. It collects RSS and Atom feeds, opens available article text in a clean reading view, and lets you adjust what your feed prioritizes.
+
+## Run locally
+
+With Docker Desktop or Docker Engine running:
+
+```sh
+docker compose up --build -d
+```
+
+Then visit [localhost:8080](http://localhost:8080). Docker keeps your topics, saved stories, and collected articles in the `sevennews-data` volume.
+
+The app also runs directly on Python 3.12 or newer, with no packages to install:
+
+```sh
+python sevennews.py
+```
+
+The direct Python launch stores your data in `.data/`. To move to a different port, set `SEVENNEWS_PORT` before launching.
+
+## Use the reader
+
+- In **Topics**, enter a subject and optional related terms. The **More often** priority moves matching articles up in the feed. Topic names and terms match headlines, excerpts, and tags from subscribed sources. A topic can have zero matches when the current sources haven't published about it.
+- **Dark mode** is in the top bar. SevenNews follows your device theme until you choose one and remembers the choice in that browser.
+- **Today** shows 42 distinct stories by default when enough are available. It starts with stories published over the past 24 hours, gives Switzerland, world news, and learning each a section, and fills gaps with clearly labeled stories from earlier in the week. **Show more stories** reveals additional new articles in batches of 24. Use **More like this**, **Less like this**, and **Save** in the article reader.
+- **Feed sources** lists refresh results. The app checks feeds at startup and every 30 minutes. **Refresh** requests an immediate check. SevenNews shows a labeled starter edition before it gets live feed items.
+- **Compare coverage** shows other reporting when headline matching finds it. The starter Swiss vote also includes official results and documented party positions.
+- When the reader can access the text, it opens the full story in-app. If a publisher returns a preview, requires a subscription, or prevents extraction, SevenNews labels the available content. Public arXiv PDFs open in the reader. An optional `SEVENNEWS_UNPAYWALL_EMAIL` enables open-access PDF lookups by DOI on supported sites.
+- Add your library portal under **Feed sources → University access**. SevenNews uses the link to support sign-in through your university for restricted papers.
+
+The source list is in `sources.json`. The app uses Python's standard library and SQLite, with a browser interface written in HTML, CSS, and JavaScript.
+
+## Public GitHub Pages edition
+
+GitHub Actions builds the public edition from the publisher feeds and publishes it on GitHub Pages every two hours. In repository settings, select **GitHub Actions** as the Pages source, then run **Publish SevenNews** for the first deployment.
+
+To build and preview that edition locally, run:
+
+```sh
+python build_pages.py
+python -m http.server 8081 --bind 127.0.0.1 --directory dist
+```
+
+Open [localhost:8081](http://localhost:8081/). Topics, saved articles, ratings, and the library link are stored in each browser. The public edition publishes headlines, links, and [permitted Heise feed excerpts](https://www.heise.de/news-extern/news.html). The full story opens at its publisher. The build reads from publisher feeds and uses a fixed set of output files.
+
+## Read on your phone
+
+For private access from anywhere, install [Tailscale](https://tailscale.com/docs/install) on the host and your phone and sign both devices into the same personal Tailscale network.
+
+1. Start SevenNews on port 8080. In an Administrator terminal on Windows, run `tailscale serve --bg 8080`. Follow the HTTPS setup prompt if it appears, then copy the `https://…ts.net` address shown by [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve).
+2. Restart the Python app from PowerShell with `SEVENNEWS_ORIGIN` set to that address:
+
+   ```powershell
+   $env:SEVENNEWS_ORIGIN = 'https://your-device.your-network.ts.net'
+   python sevennews.py
+   ```
+
+   For Docker, put `SEVENNEWS_ORIGIN=https://your-device.your-network.ts.net` in `.env` and run `docker compose up --build -d`.
+
+3. Open the HTTPS address on your phone while Tailscale is connected. The host needs to be awake and running SevenNews.
+
+For access while your PC is off, the same Docker Compose app can run on an [Oracle Cloud Always Free VM](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm). Use an Always Free-eligible instance and persistent volume in the account's home region, install Tailscale on the VM, and follow the same Serve setup from Linux. Keep SevenNews's port on loopback and access it through your private Tailscale network. Oracle can reclaim idle free instances, and capacity varies by region.

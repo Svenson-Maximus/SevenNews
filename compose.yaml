@@ -1,0 +1,14 @@
+services:
+  sevennews:
+    build: .
+    ports:
+      - "127.0.0.1:${SEVENNEWS_PORT:-8080}:8080"
+    environment:
+      SEVENNEWS_ORIGIN: ${SEVENNEWS_ORIGIN:-}
+      SEVENNEWS_UNPAYWALL_EMAIL: ${SEVENNEWS_UNPAYWALL_EMAIL:-}
+      SEVENNEWS_LIBRARY_URL: ${SEVENNEWS_LIBRARY_URL:-}
+    volumes:
+      - sevennews-data:/data
+    restart: unless-stopped
+volumes:
+  sevennews-data:

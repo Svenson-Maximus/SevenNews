@@ -1,0 +1,74 @@
+[
+  {
+    "title": "What Switzerland decided at the ballot box",
+    "source": "SRF",
+    "url": "https://www.srf.ch/news/schweiz/abstimmungen-29-november-das-war-der-abstimmungssonntag",
+    "category": "Switzerland",
+    "date": "2026-11-29",
+    "summary": "Swiss voters backed the fireworks initiative and changes to the War Materiel Act. They rejected two other proposals, including the plan to finance the 13th AHV pension through VAT.",
+    "tags": ["Swiss politics", "Referendums", "AHV"],
+    "details": [
+      "Four federal proposals went to the vote on 29 November 2026. The closest of the four was the amendment to the War Materiel Act, which won 54.3% of votes. The fireworks initiative won 59.8%.",
+      "The proposed VAT increase for the 13th AHV pension fell short, with 55.2% voting against it. The initiative on federal taxation for married couples was also rejected, with 58.9% voting no.",
+      "The pension payment and its financing were separate decisions. The result leaves the question of how to cover the additional cost open."
+    ],
+    "coverage": [
+      {"label": "Official proposal and explanations", "source": "Federal Council", "url": "https://www.admin.ch/en/popular-vote-on-29-november-2026"},
+      {"label": "Results by region", "source": "Federal Statistical Office", "url": "https://statistik.admin.ch/en/news/2026-0370"},
+      {"label": "What parties recommended", "source": "SRF", "url": "https://www.srf.ch/news/schweiz/abstimmungen-vom-29-11-2026-parolenspiegel-zu-den-nationalen-vorlagen"}
+    ],
+    "vote": {"yes": 44.8, "no": 55.2, "label": "AHV financing proposal"}
+  },
+  {
+    "title": "Diplomacy and shipping in the Strait of Hormuz",
+    "source": "Al Jazeera",
+    "url": "https://www.aljazeera.com/news/liveblog/2026/11/30/iran-war-live-tehran-says-no-progress-in-us-talks-yemens-ras-isa-hit",
+    "category": "World",
+    "date": "2026-11-30",
+    "summary": "Iran’s foreign minister reported no breakthrough in indirect talks with the United States as the conflict continued to affect regional ship traffic.",
+    "tags": ["Middle East", "Diplomacy", "Trade"],
+    "details": ["The Strait of Hormuz links the Persian Gulf to the Gulf of Oman. Disruption in that narrow channel can affect ships and energy markets far beyond the region.", "The briefing follows reporting from 30 November. Some claims came from parties to the conflict, and the original report identifies their sources."]
+  },
+  {
+    "title": "Small experiments are opening a new front in the dark matter search",
+    "source": "Quanta Magazine",
+    "url": "https://www.quantamagazine.org/novel-experiments-expand-the-hunt-for-ultralight-dark-matter-20261125/",
+    "category": "Science",
+    "date": "2026-11-25",
+    "summary": "Physicists are using precision tools, from nuclear clocks to suspended magnets, to look for signs of ultralight dark matter.",
+    "tags": ["Physics", "Astronomy", "Dark matter"],
+    "details": ["Dark matter is inferred from gravitational effects. One possibility is that it consists of particles so light that their collective behavior resembles an oscillating field.", "Experiments can look for the tiny periodic changes that such a field might produce. A null result helps narrow which particle masses and interactions remain plausible."]
+  },
+  {
+    "title": "A familiar fossil collection yields a new British dinosaur",
+    "source": "Natural History Museum",
+    "url": "https://www.nhm.ac.uk/press-office/press-releases/new-uk-dinosaur-named-after-devoted-dad-and-husband.html",
+    "category": "Paleontology",
+    "date": "2026-10-27",
+    "summary": "Researchers described a new Iguanodon relative from fossils found decades ago and held in museum collections.",
+    "tags": ["Paleontology", "Dinosaurs", "Evolution", "Fossils"],
+    "details": ["The museum identifies the dinosaur as Paludohadros proudlovei, a relative of Iguanodon from the Early Cretaceous of southern England.", "Old museum collections often hold specimens that can be reexamined using new comparisons and techniques. This discovery illustrates why collections remain a source of research long after an excavation ends."]
+  },
+  {
+    "title": "How a medieval Swiss organ is still being played",
+    "source": "Swiss National Museum",
+    "url": "https://blog.nationalmuseum.ch/en/2026/11/switzerlands-oldest-organ-through-the-ages/",
+    "category": "History",
+    "date": "2026-11-24",
+    "summary": "The Valère organ in Sion contains parts from around 1435. Generations of repairs and additions have kept it playable.",
+    "tags": ["History", "Switzerland", "Music"],
+    "details": ["The organ sits high on the basilica wall in Sion. Its painted doors help historians date the oldest components to the fifteenth century.", "Its present sound and construction reflect work from several eras. The instrument is still used for concerts, making it a working example of medieval craft and later restoration."]
+  },
+  {
+    "title": "How the transformer made attention central to modern AI",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/1706.03762",
+    "pdf": "https://arxiv.org/pdf/1706.03762",
+    "category": "Technology",
+    "kind": "Foundational paper",
+    "date": "2017-06-12",
+    "summary": "The original transformer paper is a starting point for understanding how the language models used today process relationships between tokens.",
+    "tags": ["AI", "Computer science", "Machine learning", "Transformers"],
+    "details": ["The paper introduced an architecture based on attention mechanisms for sequence tasks. Attention lets each token use information from other tokens, with different attention heads learning different patterns.", "The architecture made it possible to carry out much of the training computation in parallel. The paper evaluates the design on translation and offers a useful technical starting point for understanding later language models."]
+  }
+]

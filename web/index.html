@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SevenNews is your private daily briefing.">
+  <meta name="theme-color" content="#f8f7f3">
+  <title>SevenNews</title>
+  <link rel="icon" href="favicon.ico">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="shell masthead">
+      <a class="brand" href="#today" aria-label="SevenNews home">
+        <span class="brand-mark" aria-hidden="true">7</span>
+        <span>Seven<span class="brand-accent">News</span></span>
+      </a>
+      <div class="header-actions">
+        <button class="quiet search-toggle" type="button" id="search-toggle" aria-controls="search-form" aria-expanded="false">
+          <span class="search-icon" aria-hidden="true"></span><span class="action-text">Search</span>
+        </button>
+        <button class="quiet theme-toggle" type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Dark mode" hidden>
+          <span class="theme-icon" aria-hidden="true"></span><span class="action-text">Dark mode</span>
+        </button>
+        <button class="quiet refresh-toggle" type="button" data-action="refresh">
+          <span class="refresh-icon" aria-hidden="true">↻</span><span class="action-text">Refresh</span>
+        </button>
+      </div>
+    </div>
+    <div class="nav-bar">
+      <nav class="shell navigation" aria-label="Main navigation">
+        <a href="#today" data-view="today">Today</a>
+        <a href="#switzerland" data-view="switzerland">Switzerland</a>
+        <a href="#world" data-view="world">World</a>
+        <a href="#learn" data-view="learn">Learn</a>
+        <a href="#topics" data-view="topics">Topics</a>
+        <a href="#saved" data-view="saved">Saved</a>
+      </nav>
+    </div>
+  </header>
+
+  <form class="shell search-form" id="search-form" role="search" hidden>
+    <label class="sr-only" for="search-input">Search stories</label>
+    <input type="search" id="search-input" placeholder="Search stories, topics, or sources" maxlength="120" autocomplete="off">
+    <button class="button primary" type="submit">Search</button>
+    <button class="quiet" type="button" id="close-search">Close</button>
+  </form>
+
+  <main class="shell content" id="content" tabindex="-1">
+    <p class="empty">Loading your briefing…</p>
+  </main>
+  <footer class="shell footer">
+    <span>SevenNews</span>
+    <a href="#sources">Feed sources</a>
+  </footer>
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <dialog id="reader" aria-labelledby="reader-title">
+    <div class="reader-top">
+      <span class="reader-wordmark">SevenNews</span>
+      <button class="quiet close-reader" type="button" data-action="close-reader" autofocus>Close <span aria-hidden="true">×</span></button>
+    </div>
+    <div id="reader-content" class="reader-content"></div>
+  </dialog>
+</body>
+</html>

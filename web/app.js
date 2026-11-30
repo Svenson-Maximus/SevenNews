@@ -1,0 +1,511 @@
+"use strict";
+
+const content = document.querySelector("#content");
+const reader = document.querySelector("#reader");
+const readerContent = document.querySelector("#reader-content");
+const searchForm = document.querySelector("#search-form");
+const searchInput = document.querySelector("#search-input");
+const searchToggle = document.querySelector("#search-toggle");
+const toast = document.querySelector("#toast");
+const state = {overview: null, editing: null, article: null, pdf: "", query: "", expanded: 0, poll: null, toast: null};
+const priorityNames = {1: "Light", 2: "Regular", 3: "More often"};
+const learning = new Set(["Science", "History", "Paleontology"]);
+const categoryNames = {Technology: "AI & computer science", Paleontology: "Paleontology"};
+const sections = [
+  {name: "For you", key: "interests"},
+  {name: "Switzerland", key: "switzerland", page: "switzerland"},
+  {name: "World", key: "world", page: "world"},
+  {name: "Learn", key: "learn", page: "learn"},
+];
+const ADDITIONAL_PAGE_SIZE = 24;
+
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+
+function normalized(value) {
+  return String(value).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+function storyLabel(story) {
+  return categoryNames[story.category] || story.category;
+}
+
+function formattedDate(value, options = {month: "short", day: "numeric", year: "numeric"}) {
+  if (!value) return "";
+  const time = value.length === 10 ? new Date(value + "T12:00:00") : new Date(value);
+  return Number.isNaN(+time) ? "" : new Intl.DateTimeFormat("en-GB", options).format(time);
+}
+
+function view() {
+  const [name, parameter] = (location.hash.slice(1) || "today").split("/");
+  const pages = ["today", "switzerland", "world", "learn", "topics", "saved", "sources", "topic", "search"];
+  return {name: pages.includes(name) ? name : "today", parameter};
+}
+
+async function request(url, body) {
+  if (window.sevenNewsPages) return window.sevenNewsPages(url, body);
+  const options = body === undefined ? {} : {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body),
+  };
+  const response = await fetch(url, options);
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || "The request failed.");
+  return payload;
+}
+
+function notify(message) {
+  clearTimeout(state.toast);
+  toast.textContent = message;
+  toast.hidden = false;
+  state.toast = setTimeout(() => { toast.hidden = true; }, 3200);
+}
+
+function safeLink(value) {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "https:" && !parsed.username && !parsed.password) return escapeHTML(parsed.href);
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function meta(story) {
+  const parts = [story.source, formattedDate(story.date)];
+  if (story.kind && story.kind !== "Article") parts.push(story.kind);
+  else if (story.starter) parts.push("Briefing note");
+  return parts.filter(Boolean).map(escapeHTML).join(" <span aria-hidden='true'>·</span> ");
+}
+
+function bookmark(story, text = false) {
+  const label = story.saved ? "Remove from saved" : "Save article";
+  return '<button class="bookmark ' + (text ? "bookmark-text" : "") + '" type="button" data-action="save" data-id="'
+    + story.id + '" aria-label="' + label + '" aria-pressed="' + Boolean(story.saved) + '" title="' + label
+    + '"><span class="bookmark-icon" aria-hidden="true"></span>' + (text ? (story.saved ? "Saved" : "Save") : "") + "</button>";
+}
+
+function card(story, featured = false) {
+  const original = window.sevenNewsPages && safeLink(story.url);
+  return '<article class="story ' + (featured ? "story-featured" : "") + '">'
+    + '<div class="story-top"><span class="category ' + story.category.toLowerCase() + '">' + escapeHTML(storyLabel(story))
+    + "</span>" + bookmark(story) + "</div>"
+    + '<h' + (featured ? "2" : "3") + '><button class="story-title" type="button" data-action="read" data-id="'
+    + story.id + '">' + escapeHTML(story.title) + "</button></h" + (featured ? "2" : "3") + ">"
+    + (story.summary ? '<p class="story-description">' + escapeHTML(story.summary) + "</p>" : "")
+    + '<p class="story-meta">' + meta(story)
+    + (original && !featured ? ' <span aria-hidden="true">·</span> <a href="' + original
+      + '" target="_blank" rel="noopener noreferrer">Source</a>' : "") + "</p>"
+    + (featured ? (original ? '<a class="button primary" href="' + original + '" target="_blank" rel="noopener noreferrer">Read at source</a>'
+      : '<button type="button" class="button primary" data-action="read" data-id="' + story.id + '">Read story</button>') : "")
+    + "</article>";
+}
+
+function voteCard(story) {
+  const vote = story.vote;
+  if (!vote) return "";
+  return '<aside class="vote-card"><p class="eyebrow">Swiss referendum</p><h3>' + escapeHTML(vote.label) + "</h3>"
+    + '<div class="vote-line"><strong>' + escapeHTML(vote.yes) + '%</strong><strong>' + escapeHTML(vote.no) + '%</strong></div>'
+    + '<meter min="0" max="100" value="' + Number(vote.yes) + '" aria-label="Yes vote percentage"></meter>'
+    + '<div class="vote-line vote-label"><span>Yes</span><span>No</span></div>'
+    + '<button class="text-button" type="button" data-action="coverage" data-id="' + story.id + '">Compare coverage</button></aside>';
+}
+
+function storyList(stories, empty = "No stories in this section yet.") {
+  if (stories.length === 0) return '<p class="empty">' + escapeHTML(empty) + "</p>";
+  return '<div class="story-grid">' + stories.map(story => card(story)).join("") + "</div>";
+}
+
+function topicSidebar(topics) {
+  return '<aside class="topic-sidebar"><div class="section-heading"><h2>Your topics</h2>'
+    + '<a class="text-button" href="#topics">Manage</a></div>'
+    + (topics.length ? '<ul>' + topics.slice(0, 5).map(topic =>
+      '<li><a href="#topic/' + topic.id + '">' + escapeHTML(topic.name) + '</a><span>'
+      + escapeHTML(priorityNames[topic.boost]) + "</span></li>").join("") + "</ul>"
+      : '<p class="empty">Add a topic to see more stories about it.</p>')
+    + '<a class="button secondary" href="#topics">Add a topic</a></aside>';
+}
+
+function briefingSection(section, stories) {
+  if (!stories.length) return "";
+  return '<section class="briefing-section"><div class="section-heading"><h2>' + section.name + "</h2>"
+    + (section.page ? '<a class="text-button" href="#' + section.page + '">View all</a>' : "")
+    + "</div>" + storyList(stories) + "</section>";
+}
+
+function today(overview) {
+  const articles = overview.articles;
+  const briefing = overview.briefing;
+  const byId = new Map(articles.map(story => [story.id, story]));
+  const selected = new Set(Object.values(briefing.sections).flat());
+  const included = articles.filter(story => selected.has(story.id));
+  const lead = included.find(story => overview.liveCount ? story.kind !== "Preprint" : story.vote) || included[0];
+  const earlier = briefing.earlier.map(id => byId.get(id));
+  const extra = briefing.extra.slice(0, state.expanded).map(id => byId.get(id));
+  const left = briefing.extra.length - extra.length;
+  const showing = briefing.freshCount + extra.length;
+  const dateLabel = formattedDate(new Date().toISOString(), {weekday: "long", month: "long", day: "numeric"});
+  const updated = overview.sources.some(source => source.count > 0);
+  const status = window.sevenNewsPages ? "Scheduled edition"
+    : overview.liveCount ? (updated ? "Live feeds" : "Cached feeds") : "Starter edition";
+  const count = !overview.liveCount ? "" : (showing < briefing.availableFresh ? showing + " of " + briefing.availableFresh : showing)
+    + (showing === 1 && briefing.availableFresh === 1 ? " story" : " stories") + " from the past 24 hours"
+    + (earlier.length ? " · " + earlier.length + " from earlier this week" : "");
+  const hero = lead ? '<div class="lead">' + card(lead, true) + voteCard(lead) + "</div>" : "";
+  const moreButton = left ? '<div class="briefing-more"><button type="button" class="button secondary" data-action="more-stories">'
+    + "Show " + Math.min(left, ADDITIONAL_PAGE_SIZE) + " more " + (left === 1 ? "story" : "stories") + "</button></div>" : "";
+  return '<div class="page-intro"><div><p class="eyebrow">' + escapeHTML(dateLabel)
+    + '</p><h1>Your briefing</h1>' + (count ? '<p class="briefing-count">' + count + "</p>" : "")
+    + '</div><a class="edition-status" href="#sources">' + status + '</a></div>'
+    + '<div class="front-layout"><div class="front-main">' + hero
+    + sections.map(section => briefingSection(section,
+      briefing.sections[section.key].filter(id => id !== lead?.id).map(id => byId.get(id)))).join("")
+    + briefingSection({name: "Earlier this week"}, earlier)
+    + '<div id="briefing-extra">' + briefingSection({name: "More from the past 24 hours"}, extra) + "</div>"
+    + moreButton
+    + (!lead && !earlier.length ? '<p class="empty">No recent stories yet. Refresh to check the feeds.</p>' : "")
+    + "</div>" + topicSidebar(overview.topics) + "</div>";
+}
+
+function topicPage(overview) {
+  const topic = overview.topics.find(item => item.id === state.editing);
+  const editing = Boolean(topic);
+  return '<div class="page-intro"><div><h1>Topics</h1>'
+    + '<p>Follow the subjects you want to see more often.'
+    + (window.sevenNewsPages ? " Your preferences are stored in this browser." : "")
+    + '</p></div></div><div class="settings-layout">'
+    + '<section class="settings-list"><div class="section-heading"><h2>Following</h2></div>'
+    + (overview.topics.length ? '<ul class="followed">' + overview.topics.map(item =>
+      '<li><div><a class="followed-title" href="#topic/' + item.id + '">' + escapeHTML(item.name) + "</a>"
+      + '<p class="topic-meta">' + item.count + (item.count === 1 ? " story" : " stories") + " · "
+      + escapeHTML(priorityNames[item.boost]) + "</p></div>"
+      + '<button class="button secondary" type="button" data-action="edit-topic" data-id="' + item.id
+      + '" aria-label="Edit ' + escapeHTML(item.name) + '">Edit</button></li>').join("") + "</ul>"
+      : '<p class="empty">You haven’t added any topics yet.</p>')
+    + '</section><section class="topic-panel"><h2>' + (editing ? "Edit topic" : "Add a topic")
+    + '</h2><form id="topic-form"><label for="topic-name">Topic name</label>'
+    + '<input id="topic-name" name="name" maxlength="64" required placeholder="e.g. Robotics" value="' + escapeHTML(topic?.name) + '">'
+    + '<label for="topic-keywords">Related words <span>optional</span></label>'
+    + '<input id="topic-keywords" name="keywords" maxlength="320" aria-describedby="keyword-help" placeholder="e.g. robot, robotics, Robotik" value="'
+    + escapeHTML(topic?.keywords) + '"><p class="field-hint" id="keyword-help">Separate terms with commas. You can include translations.</p>'
+    + '<label for="topic-priority">Priority</label><select id="topic-priority" name="boost">'
+    + Object.entries(priorityNames).map(([level, name]) => '<option value="' + level + '"'
+      + (Number(level) === (topic?.boost || 2) ? " selected" : "") + ">" + name + "</option>").join("")
+    + '</select><p id="form-status" class="form-status" role="alert" hidden></p><div class="topic-form-actions">'
+    + '<button class="button primary" type="submit">' + (editing ? "Save changes" : "Add topic") + "</button>"
+    + (editing ? '<button class="quiet" type="button" data-action="cancel-topic">Cancel</button>'
+      + '<button class="text-button danger" type="button" data-action="delete-topic" data-id="' + topic.id + '">Remove topic</button>' : "")
+    + "</div></form></section></div>";
+}
+
+function sourcesPage(overview) {
+  const count = overview.sources.filter(source => source.count > 0).length;
+  const status = overview.lastRefresh
+    ? count + " of " + overview.sources.length + " feeds delivered stories on the last refresh."
+    : "Feeds will refresh in the background.";
+  const updated = window.sevenNewsPages && overview.lastRefresh
+    ? " Edition published " + formattedDate(overview.lastRefresh, {
+      day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+    }) + "." : "";
+  return '<div class="page-intro"><div><h1>Feed sources</h1><p>' + escapeHTML(status + updated) + '</p></div></div><div class="settings-layout">'
+    + '<ul class="source-list">' + overview.sources.map(source =>
+      '<li><div><strong>' + escapeHTML(source.name) + '</strong><p class="topic-meta">' + escapeHTML(source.category) + " · "
+      + escapeHTML(source.language.toUpperCase()) + '</p></div><span class="' + (source.error ? "muted" : "") + '">'
+      + escapeHTML(source.error || (source.count === undefined ? "Waiting" : source.count + " articles")) + "</span></li>").join("")
+    + '</ul><section class="topic-panel"><h2>University access</h2><form id="library-form">'
+    + '<label for="library-url">Library sign-in or search URL</label><input type="url" id="library-url" name="url" maxlength="1000"'
+    + ' placeholder="https://…" value="' + escapeHTML(overview.library) + '">'
+    + '<p class="field-hint">SevenNews uses this link for papers that require university access.</p>'
+    + '<div class="topic-form-actions"><button class="button primary" type="submit">Save library link</button></div>'
+    + '</form></section></div>';
+}
+
+function listPage(title, stories, description, empty) {
+  return '<div class="page-intro"><div><h1>' + escapeHTML(title) + "</h1>"
+    + (description ? "<p>" + escapeHTML(description) + "</p>" : "")
+    + "</div></div>" + storyList(stories, empty);
+}
+
+function render() {
+  const overview = state.overview;
+  if (!overview) return;
+  const current = view();
+  const articles = overview.articles;
+  document.querySelectorAll("[data-view]").forEach(link => {
+    const selected = link.dataset.view === current.name || (current.name === "topic" && link.dataset.view === "topics");
+    if (selected) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  if (current.name === "today") content.innerHTML = today(overview);
+  if (current.name === "topics") content.innerHTML = topicPage(overview);
+  if (current.name === "sources") content.innerHTML = sourcesPage(overview);
+  if (current.name === "switzerland") content.innerHTML = listPage("Switzerland", articles.filter(story => story.category === "Switzerland"));
+  if (current.name === "world") content.innerHTML = listPage("World", articles.filter(story => story.category === "World"));
+  if (current.name === "learn") content.innerHTML = listPage("Learn", articles.filter(story => learning.has(story.category)), "Science, paleontology, and history.");
+  if (current.name === "saved") content.innerHTML = listPage("Saved", articles.filter(story => story.saved), "", "Stories you save will appear here.");
+  if (current.name === "topic") {
+    const topic = overview.topics.find(item => String(item.id) === current.parameter);
+    content.innerHTML = topic
+      ? listPage(topic.name, articles.filter(story => story.topics.includes(topic.id)),
+        priorityNames[topic.boost] + " · " + topic.count + (topic.count === 1 ? " matching story" : " matching stories"),
+        "No matches yet. Edit the topic to add related terms or translations.")
+      : listPage("Topic unavailable", [], "", "Choose a topic from the Topics page.");
+  }
+  if (current.name === "search") {
+    const words = normalized(state.query).split(/\s+/).filter(Boolean);
+    const matches = words.length ? articles.filter(story => {
+      const text = normalized([story.title, story.source, story.summary, ...story.tags].join(" "));
+      return words.every(word => text.includes(word));
+    }) : [];
+    content.innerHTML = listPage("Search", matches, state.query ? "Results for “" + state.query + "”" : "",
+      state.query ? "No matching stories." : "Enter a word or a phrase to search your briefing.");
+  }
+}
+
+async function sync({preserveForm = false} = {}) {
+  clearTimeout(state.poll);
+  state.overview = await request("/api/overview");
+  const button = document.querySelector(".refresh-toggle");
+  button.disabled = state.overview.refreshing;
+  button.lastElementChild.textContent = state.overview.refreshing ? "Refreshing" : "Refresh";
+  const focusedForm = document.activeElement?.closest("#topic-form, #library-form");
+  if (!(preserveForm && focusedForm)) render();
+  if (state.overview.refreshing) {
+    state.poll = setTimeout(() => sync({preserveForm: true}).catch(error => notify(error.message)), 1800);
+  }
+}
+
+function renderReader(story) {
+  const sourceURL = safeLink(story.url);
+  const current = state.overview.articles.find(item => item.id === story.id) || story;
+  const blocks = story.blocks.map(block => {
+    const tag = {p: "p", h2: "h2", h3: "h3", code: "pre", bullet: "p", quote: "blockquote"}[block.type] || "p";
+    return "<" + tag + (block.type === "bullet" ? ' class="bullet"' : "") + ">"
+      + escapeHTML(block.text) + "</" + tag + ">";
+  }).join("");
+  const library = story.kind !== "Article" && ["restricted", "preview"].includes(story.mode);
+  const libraryURL = library && safeLink(state.overview.library);
+  const modes = {briefing: "Starter briefing", paper: "Open paper", restricted: "Subscription required", preview: "Article preview", link: "Publisher article"};
+  const coverage = story.coverage.map(item => {
+    const url = safeLink(item.url);
+    return url ? '<li><span>' + escapeHTML(item.source) + '</span><a href="' + url + '" target="_blank" rel="noopener noreferrer">'
+      + escapeHTML(item.label) + "</a></li>" : "";
+  }).join("");
+  const related = story.related.map(item => '<li><span>' + escapeHTML(item.source)
+    + '</span><button class="text-button" type="button" data-action="read" data-id="' + item.id + '">'
+    + escapeHTML(item.title) + "</button></li>").join("");
+  readerContent.innerHTML = '<div class="reader-category"><span class="category ' + story.category.toLowerCase() + '">'
+    + escapeHTML(storyLabel(story)) + "</span>" + (modes[story.mode] ? '<span class="label">' + modes[story.mode] + "</span>" : "")
+    + '</div><h1 id="reader-title">' + escapeHTML(story.title) + '</h1><p class="story-meta">' + meta(story) + "</p>"
+    + '<div class="reader-actions">' + bookmark(current, true)
+    + '<button type="button" class="button secondary" data-action="rate" data-rating="1" aria-pressed="' + (current.rating === 1)
+    + '">More like this</button><button type="button" class="button secondary" data-action="rate" data-rating="-1" aria-pressed="'
+    + (current.rating === -1) + '">Less like this</button></div>'
+    + '<div class="reader-text">' + (story.summary && story.mode !== "full" ? "<p class='reader-lede'>" + escapeHTML(story.summary) + "</p>" : "")
+    + blocks + (story.reason ? '<p class="reader-note">' + escapeHTML(story.reason) + "</p>" : "") + "</div>"
+    + (story.pdf ? '<div class="paper-box"><button type="button" class="button primary" data-action="show-pdf">Read the PDF</button>'
+      + '<p class="reader-note" id="paper-status" role="status"></p></div>' : "")
+    + (libraryURL ? '<p><a class="button primary" href="' + libraryURL + '" target="_blank" rel="noopener noreferrer">Open via university</a></p>'
+      : library && story.kind !== "Article" ? '<p class="reader-note">Search for the paper by title or add a library link in Feed sources.</p>' : "")
+    + (coverage || related ? '<section class="coverage" id="coverage"><h2>Compare coverage</h2><ul>' + coverage + related + "</ul></section>" : "")
+    + (sourceURL ? '<p class="reader-source"><a '
+      + (window.sevenNewsPages ? 'class="button primary" ' : "") + 'href="' + sourceURL
+      + '" target="_blank" rel="noopener noreferrer">' + (window.sevenNewsPages ? "Read at source" : "Original source") + "</a></p>" : "");
+}
+
+async function openStory(id, coverage = false) {
+  if (state.pdf) {
+    URL.revokeObjectURL(state.pdf);
+    state.pdf = "";
+  }
+  state.article = {id};
+  if (!reader.open) reader.showModal();
+  reader.scrollTop = 0;
+  readerContent.innerHTML = '<p class="empty" id="reader-title">Opening story…</p>';
+  try {
+    const story = await request("/api/article/" + id);
+    if (state.article?.id !== id || !reader.open) return;
+    state.article = story;
+    renderReader(story);
+    if (coverage) document.querySelector("#coverage")?.scrollIntoView();
+  } catch (error) {
+    if (state.article?.id !== id) return;
+    readerContent.innerHTML = '<p class="empty" id="reader-title">' + escapeHTML(error.message) + "</p>";
+  }
+}
+
+async function feedback(id, update) {
+  await request("/api/feedback", {id, ...update});
+  await sync({preserveForm: true});
+  const story = state.article;
+  if (reader.open && story?.id === id && story.blocks) {
+    const current = state.overview.articles.find(item => item.id === id);
+    const save = readerContent.querySelector("[data-action=save]");
+    save.outerHTML = bookmark(current, true);
+    readerContent.querySelectorAll("[data-action=rate]").forEach(button => {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.rating) === current.rating));
+    });
+  }
+}
+
+function showSearch(open) {
+  searchForm.hidden = !open;
+  searchToggle.setAttribute("aria-expanded", String(open));
+  if (open) searchInput.focus();
+  else searchToggle.focus();
+}
+
+document.querySelector(".skip").addEventListener("click", event => {
+  event.preventDefault();
+  content.focus();
+});
+searchToggle.addEventListener("click", () => showSearch(searchForm.hidden));
+document.querySelector("#close-search").addEventListener("click", () => showSearch(false));
+searchForm.addEventListener("submit", event => {
+  event.preventDefault();
+  state.query = searchInput.value.trim();
+  if (view().name === "search") render();
+  else location.hash = "search";
+});
+
+window.addEventListener("hashchange", () => {
+  state.editing = null;
+  render();
+  window.scrollTo(0, 0);
+});
+
+reader.addEventListener("close", () => {
+  state.article = null;
+  if (state.pdf) URL.revokeObjectURL(state.pdf);
+  state.pdf = "";
+});
+reader.addEventListener("click", event => {
+  if (event.target === reader) {
+    const rect = reader.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+      reader.close();
+    }
+  }
+});
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("button[data-action]");
+  if (!button || !state.overview) return;
+  const {action, id} = button.dataset;
+  try {
+    if (action === "read" || action === "coverage") await openStory(id, action === "coverage");
+    if (action === "close-reader") reader.close();
+    if (action === "save") {
+      const current = state.overview.articles.find(story => story.id === id);
+      if (!current) return;
+      await feedback(id, {saved: !current.saved});
+      notify(current.saved ? "Removed from saved." : "Story saved.");
+    }
+    if (action === "rate") {
+      const current = state.overview.articles.find(story => story.id === state.article?.id);
+      if (!current) return;
+      const rating = Number(button.dataset.rating);
+      await feedback(current.id, {rating: current.rating === rating ? 0 : rating});
+      notify("Preferences updated.");
+    }
+    if (action === "refresh") {
+      await request("/api/refresh", {});
+      await sync({preserveForm: true});
+      if (window.sevenNewsPages) notify("Loaded the latest published edition.");
+    }
+    if (action === "more-stories") {
+      const firstNew = state.expanded;
+      state.expanded += ADDITIONAL_PAGE_SIZE;
+      render();
+      document.querySelectorAll("#briefing-extra .story-title")[firstNew]?.focus();
+    }
+    if (action === "edit-topic" || action === "cancel-topic") {
+      state.editing = action === "edit-topic" ? Number(id) : null;
+      render();
+      document.querySelector("#topic-name")?.focus();
+    }
+    if (action === "delete-topic") {
+      await request("/api/topics", {action: "delete", id: Number(id)});
+      state.editing = null;
+      await sync();
+      notify("Topic removed.");
+    }
+    if (action === "show-pdf" && state.article?.pdf) {
+      const story = state.article;
+      document.querySelector("#paper-status").textContent = "";
+      button.disabled = true;
+      button.textContent = "Loading PDF";
+      const response = await fetch(story.pdf);
+      if (!response.ok) throw new Error("The PDF could not be loaded from the source.");
+      const blob = URL.createObjectURL(await response.blob());
+      if (state.article !== story || !reader.open) {
+        URL.revokeObjectURL(blob);
+        return;
+      }
+      const link = document.createElement("a");
+      link.className = "button secondary";
+      link.href = blob;
+      link.download = "paper.pdf";
+      link.textContent = "Download PDF";
+      const frame = document.createElement("iframe");
+      frame.className = "paper-frame";
+      frame.title = story.title;
+      frame.src = blob;
+      button.replaceWith(link, frame);
+      state.pdf = blob;
+    }
+  } catch (error) {
+    if (action === "show-pdf") {
+      button.disabled = false;
+      button.textContent = "Read the PDF";
+      const status = document.querySelector("#paper-status");
+      if (status) status.textContent = error.message;
+      return;
+    }
+    notify(error.message);
+  }
+});
+
+document.addEventListener("submit", async event => {
+  if (event.target.id === "library-form") {
+    event.preventDefault();
+    try {
+      await request("/api/library", {url: new FormData(event.target).get("url")});
+      await sync();
+      notify("Library link saved.");
+    } catch (error) {
+      notify(error.message);
+    }
+    return;
+  }
+  if (event.target.id !== "topic-form") return;
+  event.preventDefault();
+  const form = event.target;
+  const values = new FormData(form);
+  const editing = state.editing;
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  try {
+    await request("/api/topics", {
+      action: editing ? "update" : "add", id: editing,
+      name: values.get("name"), keywords: values.get("keywords"), boost: Number(values.get("boost")),
+    });
+    state.editing = null;
+    await sync();
+    notify(editing ? "Topic updated." : "Topic added.");
+    document.querySelector("#topic-name")?.focus();
+  } catch (error) {
+    const status = form.querySelector("#form-status");
+    status.textContent = error.message;
+    status.hidden = false;
+    button.disabled = false;
+  }
+});
+
+sync().catch(error => {
+  content.innerHTML = '<p class="empty">' + escapeHTML(error.message || "SevenNews could not load.") + "</p>";
+});
