@@ -15,7 +15,7 @@ const sections = [
   {name: "For you", key: "interests"},
   {name: "Switzerland", key: "switzerland", page: "switzerland"},
   {name: "World", key: "world", page: "world"},
-  {name: "Learn", key: "learn", page: "learn"},
+  {name: "Learning in the news", key: "learn", page: "learn/news"},
 ];
 const ADDITIONAL_PAGE_SIZE = 24;
 
@@ -76,6 +76,7 @@ function safeLink(value) {
 }
 
 const recall = createRecall({content, escapeHTML, safeLink, notify});
+const learn = createLearn({content, escapeHTML, safeLink, recall});
 
 function meta(story) {
   const parts = [story.source, formattedDate(story.date)];
@@ -235,7 +236,8 @@ function listPage(title, stories, description, empty) {
 function render() {
   const current = view();
   const overview = state.overview;
-  if (!overview && current.name !== "recall") return;
+  const library = current.name === "learn" && current.parameter !== "news";
+  if (!overview && current.name !== "recall" && !library) return;
   document.querySelectorAll("[data-view]").forEach(link => {
     const selected = link.dataset.view === current.name || (current.name === "topic" && link.dataset.view === "topics");
     if (selected) link.setAttribute("aria-current", "page");
@@ -245,13 +247,20 @@ function render() {
     recall.render();
     return;
   }
+  if (library) {
+    learn.render(overview?.topics || []);
+    return;
+  }
   const articles = overview.articles;
   if (current.name === "today") content.innerHTML = today(overview);
   if (current.name === "topics") content.innerHTML = topicPage(overview);
   if (current.name === "sources") content.innerHTML = sourcesPage(overview);
   if (current.name === "switzerland") content.innerHTML = listPage("Switzerland", articles.filter(story => story.category === "Switzerland"));
   if (current.name === "world") content.innerHTML = listPage("World", articles.filter(story => story.category === "World"));
-  if (current.name === "learn") content.innerHTML = listPage("Learn", articles.filter(story => learning.has(story.category)), "Science, paleontology, and history.");
+  if (current.name === "learn") {
+    content.innerHTML = '<p class="learn-back"><a href="#learn">← Learning library</a></p>'
+      + listPage("Learning in the news", articles.filter(story => learning.has(story.category)), "Recent science, paleontology, and history stories.");
+  }
   if (current.name === "saved") content.innerHTML = listPage("Saved", articles.filter(story => story.saved), "", "Stories you save will appear here.");
   if (current.name === "topic") {
     const topic = overview.topics.find(item => String(item.id) === current.parameter);
@@ -382,7 +391,7 @@ searchForm.addEventListener("submit", event => {
 window.addEventListener("hashchange", () => {
   state.editing = null;
   render();
-  if (view().name === "recall") content.querySelector("h1")?.focus({preventScroll: true});
+  if (["recall", "learn"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
   window.scrollTo(0, 0);
 });
 
@@ -520,7 +529,8 @@ document.addEventListener("submit", async event => {
 
 render();
 sync().catch(error => {
-  if (view().name !== "recall") {
+  const {name, parameter} = view();
+  if (name !== "recall" && (name !== "learn" || parameter === "news")) {
     content.innerHTML = '<p class="empty">' + escapeHTML(error.message || "SevenNews could not load.") + "</p>";
   }
 });

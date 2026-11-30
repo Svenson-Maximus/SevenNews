@@ -11,7 +11,7 @@ from sevennews import DEFAULT_TOPICS, ROOT, collect_feeds
 
 # Heise permits displaying its feed text with active links back to each article.
 EXCERPT_SOURCES = {"heise-it", "heise-developer", "heise-security", "ct"}
-ASSETS = ("app.js", "theme.js", "pages.js", "recall.js", "styles.css", "favicon.ico")
+ASSETS = ("app.js", "theme.js", "pages.js", "recall.js", "learn.js", "styles.css", "favicon.ico")
 PUBLIC_FIELDS = ("id", "title", "source", "category", "date", "kind", "tags", "url", "locked")
 OUTPUT_FILES = {*ASSETS, "index.html", "briefing.json", ".nojekyll"}
 
