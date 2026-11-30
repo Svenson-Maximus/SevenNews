@@ -63,7 +63,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .65; }
 a { color: var(--brand); text-underline-offset: .24em; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
 }
@@ -275,11 +275,22 @@ meter::-moz-meter-bar { background: var(--brand); border: 0; }
 .topic-panel form { display: grid; gap: .4rem; margin-top: .45rem; }
 .topic-panel label { font-weight: 600; padding-top: .68rem; }
 .topic-panel label span { color: var(--muted); font-size: .85rem; font-weight: 400; }
-input, select { width: 100%; min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--field-line); border-radius: .36rem; background: var(--surface); color: var(--ink); }
+input, select, textarea { width: 100%; min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--field-line); border-radius: .36rem; background: var(--surface); color: var(--ink); }
 select { appearance: none; padding-right: 2.1rem; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 1.15rem) 1.22rem, calc(100% - .88rem) 1.22rem; background-size: .3rem .28rem; background-repeat: no-repeat; }
 .field-hint { font-size: .86rem; color: var(--muted); }
 .topic-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .68rem; margin-top: .68rem; }
 .danger, .form-status { color: var(--danger); }
+.recall-page { max-width: 42rem; }
+.recall-nav { margin-bottom: 1rem; }
+.recall-panel { padding: clamp(1rem, 4vw, 1.6rem); overflow-wrap: anywhere; }
+.recall-panel h2 + p, .recall-panel .story-meta + h2, .recall-panel h2 + form { margin-top: .6rem; }
+.recall-panel textarea { font: inherit; resize: vertical; }
+.recall-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.recall-panel .recall-actions, #recall-feedback { margin-top: .55rem; }
+.recall-reference { margin-block: .35rem .8rem; padding: .8rem 1rem; background: var(--pale); border-left: 3px solid var(--brand); }
+.recall-reference h3 { font-size: 1.1rem; }
+.recall-reference p { margin-block: .25rem; white-space: pre-wrap; }
+.recall-list li { display: flex; align-items: start; justify-content: space-between; gap: .75rem; padding-block: .65rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .source-list { max-width: 56rem; }
 .muted { color: var(--muted); }
 .footer { display: flex; justify-content: space-between; gap: .75rem; padding-block: 1.15rem 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .89rem; }

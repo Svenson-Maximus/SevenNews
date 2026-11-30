@@ -41,7 +41,7 @@ function formattedDate(value, options = {month: "short", day: "numeric", year: "
 
 function view() {
   const [name, parameter] = (location.hash.slice(1) || "today").split("/");
-  const pages = ["today", "switzerland", "world", "learn", "topics", "saved", "sources", "topic", "search"];
+  const pages = ["today", "switzerland", "world", "learn", "recall", "topics", "saved", "sources", "topic", "search"];
   return {name: pages.includes(name) ? name : "today", parameter};
 }
 
@@ -74,6 +74,8 @@ function safeLink(value) {
   }
   return "";
 }
+
+const recall = createRecall({content, escapeHTML, safeLink, notify});
 
 function meta(story) {
   const parts = [story.source, formattedDate(story.date)];
@@ -231,15 +233,19 @@ function listPage(title, stories, description, empty) {
 }
 
 function render() {
-  const overview = state.overview;
-  if (!overview) return;
   const current = view();
-  const articles = overview.articles;
+  const overview = state.overview;
+  if (!overview && current.name !== "recall") return;
   document.querySelectorAll("[data-view]").forEach(link => {
     const selected = link.dataset.view === current.name || (current.name === "topic" && link.dataset.view === "topics");
     if (selected) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
+  if (current.name === "recall") {
+    recall.render(current.parameter);
+    return;
+  }
+  const articles = overview.articles;
   if (current.name === "today") content.innerHTML = today(overview);
   if (current.name === "topics") content.innerHTML = topicPage(overview);
   if (current.name === "sources") content.innerHTML = sourcesPage(overview);
@@ -304,7 +310,8 @@ function renderReader(story) {
     + '<div class="reader-actions">' + bookmark(current, true)
     + '<button type="button" class="button secondary" data-action="rate" data-rating="1" aria-pressed="' + (current.rating === 1)
     + '">More like this</button><button type="button" class="button secondary" data-action="rate" data-rating="-1" aria-pressed="'
-    + (current.rating === -1) + '">Less like this</button></div>'
+    + (current.rating === -1) + '">Less like this</button>'
+    + '<button type="button" class="button secondary" data-action="recall-article">Practice recall</button></div>'
     + '<div class="reader-text">' + (story.summary && story.mode !== "full" ? "<p class='reader-lede'>" + escapeHTML(story.summary) + "</p>" : "")
     + blocks + (story.reason ? '<p class="reader-note">' + escapeHTML(story.reason) + "</p>" : "") + "</div>"
     + (story.pdf ? '<div class="paper-box"><button type="button" class="button primary" data-action="show-pdf">Read the PDF</button>'
@@ -375,6 +382,7 @@ searchForm.addEventListener("submit", event => {
 window.addEventListener("hashchange", () => {
   state.editing = null;
   render();
+  if (view().name === "recall") content.querySelector("h1")?.focus({preventScroll: true});
   window.scrollTo(0, 0);
 });
 
@@ -399,6 +407,10 @@ document.addEventListener("click", async event => {
   try {
     if (action === "read" || action === "coverage") await openStory(id, action === "coverage");
     if (action === "close-reader") reader.close();
+    if (action === "recall-article" && state.article) {
+      recall.fromArticle(state.article);
+      reader.close();
+    }
     if (action === "save") {
       const current = state.overview.articles.find(story => story.id === id);
       if (!current) return;
@@ -506,6 +518,9 @@ document.addEventListener("submit", async event => {
   }
 });
 
+render();
 sync().catch(error => {
-  content.innerHTML = '<p class="empty">' + escapeHTML(error.message || "SevenNews could not load.") + "</p>";
+  if (view().name !== "recall") {
+    content.innerHTML = '<p class="empty">' + escapeHTML(error.message || "SevenNews could not load.") + "</p>";
+  }
 });
