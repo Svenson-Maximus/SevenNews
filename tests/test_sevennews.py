@@ -110,7 +110,9 @@ class SevenNewsTest(unittest.TestCase):
         self.assertFalse(allowed_url("https://www.heise.de.attacker.example/news", ("heise.de",)))
 
     def test_starter_edition_and_library_link(self):
-        self.assertIn(b"SevenNews", urlopen(self.base, timeout=8).read())
+        home = urlopen(self.base, timeout=8).read()
+        self.assertIn(b"<title>SEVEN.</title>", home)
+        self.assertIn(b"A daily exploration of things worth knowing", home)
         state = self.api("/api/overview")
         self.assertEqual([topic["name"] for topic in state["topics"]], ["AI", "Computer science", "Paleontology"])
         vote = next(story for story in state["articles"] if story.get("vote"))

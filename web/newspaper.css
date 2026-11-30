@@ -7,6 +7,7 @@
 .daily-editorial p + p, .daily-editorial details { margin-top: .45rem; }
 .daily-editorial summary { color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
 .briefing-actions, .newspaper-tools { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.today-intro h1 { font-size: clamp(1.85rem, 3vw, 2.75rem); letter-spacing: -.047em; }
 .briefing-actions .edition-status { margin-bottom: 0; }
 .philosophy-page { max-width: 48rem; }
 .philosophy-page .edition-article { margin-top: 1.35rem; }
@@ -21,6 +22,7 @@
 :root[data-theme="dark"] .edition-masthead img { filter: invert(.94); }
 .edition-masthead h2 { font: 700 clamp(2.4rem, 7vw, 4.5rem)/1 var(--serif); letter-spacing: -.07em; }
 .edition-masthead p { color: var(--muted); margin-top: .18rem; }
+.edition-masthead .edition-tagline { font: italic 1.1rem/1.25 var(--serif); text-align: center; }
 .edition-wisdom { margin: 1rem 0; padding: .5rem 0; border-bottom: 1px solid var(--line); }
 .edition-wisdom h3 { font: 650 .78rem var(--sans); text-transform: uppercase; letter-spacing: .08em; }
 .edition-wisdom p { font: 1.3rem/1.4 var(--serif); margin-top: .22rem; }
@@ -48,7 +50,7 @@
   @page {
     size: A4;
     margin: 11mm 12mm 13mm;
-    @bottom-center { content: "SevenNews  ·  " counter(page); color: #555; font: 8pt Georgia, serif; }
+    @bottom-center { content: "SEVEN.  ·  " counter(page); color: #555; font: 8pt Georgia, serif; }
   }
   html:has(.newspaper), body:has(.newspaper) { background: #fff; color: #161616; }
   body:has(.newspaper) .site-header, body:has(.newspaper) .footer, body:has(.newspaper) .skip,
@@ -65,6 +67,7 @@
   :root[data-theme="dark"] .edition-masthead img { filter: none; }
   .edition-masthead h2 { font-size: 45pt; }
   .edition-masthead p { font-size: 9pt; }
+  .edition-masthead .edition-tagline { font-size: 11pt; }
   .edition-section { font-size: 23pt; margin-bottom: 3mm; break-after: avoid; break-inside: avoid; }
   .edition-wisdom { margin: 4mm 0; padding: 2mm 0; }
   .edition-wisdom p { font-size: 15pt; }

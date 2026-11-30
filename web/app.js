@@ -164,7 +164,7 @@ function today(overview) {
   const hero = lead ? '<div class="lead">' + card(lead, true) + voteCard(lead) + "</div>" : "";
   const moreButton = left ? '<div class="briefing-more"><button type="button" class="button secondary" data-action="more-stories">'
     + "Show " + Math.min(left, ADDITIONAL_PAGE_SIZE) + " more " + (left === 1 ? "story" : "stories") + "</button></div>" : "";
-  return '<div class="page-intro"><div><h1>Your briefing</h1>'
+  return '<div class="page-intro today-intro"><div><h1>Your briefing</h1>'
     + '</div><div class="briefing-actions"><a class="edition-status" href="#sources">' + status + '</a>'
     + '<a class="button secondary" href="#newspaper">Print edition</a></div></div>'
     + newspaper.lead()
@@ -230,7 +230,7 @@ function sourcesPage(overview) {
     + '</ul><section class="topic-panel"><h2>University access</h2><form id="library-form">'
     + '<label for="library-url">Library sign-in or search URL</label><input type="url" id="library-url" name="url" maxlength="1000"'
     + ' placeholder="https://…" value="' + escapeHTML(overview.library) + '">'
-    + '<p class="field-hint">SevenNews uses this link for papers that require university access.</p>'
+    + '<p class="field-hint">This link opens papers that require university access.</p>'
     + '<div class="topic-form-actions"><button class="button primary" type="submit">Save library link</button></div>'
     + '</form></section></div>';
 }
@@ -568,6 +568,6 @@ render();
 sync().catch(error => {
   const {name, parameter} = view();
   if (!["recall", "geography", "philosophy"].includes(name) && (name !== "learn" || parameter === "news")) {
-    content.innerHTML = '<p class="empty">' + escapeHTML(error.message || "SevenNews could not load.") + "</p>";
+    content.innerHTML = '<p class="empty">' + escapeHTML(error.message || "The edition could not load.") + "</p>";
   }
 });

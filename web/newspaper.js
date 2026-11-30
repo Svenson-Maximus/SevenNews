@@ -123,7 +123,7 @@ function createNewspaper({content, request, escapeHTML, safeLink, formattedDate}
         + feature("General knowledge", knowledge));
     return `<section class="edition-sheet edition-front">
       <header class="edition-masthead"><img src="sven-mark.png" alt="" width="38" height="38">
-        <h2>SevenNews</h2><p>${date}</p></header>
+        <h2>SEVEN.</h2><p class="edition-tagline">A daily exploration of things worth knowing</p><p>${date}</p></header>
       <div class="edition-wisdom"><h3>Daily wisdom</h3><p>${escapeHTML(wisdom)}</p></div>
       <div class="edition-columns">${feature("Book of the day", book)}${feature("Philosophy", philosophy)}
         ${citation(references.philosophy, "Recent philosophy research")}

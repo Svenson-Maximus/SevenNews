@@ -1,6 +1,8 @@
-# SevenNews
+# SEVEN.
 
-SevenNews is a private news briefing and article reader. It collects RSS and Atom feeds, opens available article text in a clean reading view, and lets you adjust what your feed prioritizes.
+*A daily exploration of things worth knowing*
+
+The reader collects RSS and Atom feeds, opens available article text in a clean reading view, and lets you adjust what your feed prioritizes.
 
 ## Run locally
 
@@ -23,19 +25,19 @@ The direct Python launch stores your data in `.data/`. To move to a different po
 ## Use the reader
 
 - In **Topics**, enter a subject and optional related terms. The **More often** priority moves matching articles up in the feed. Topic names and terms match headlines, excerpts, and tags from subscribed sources. A topic can have zero matches when the current sources haven't published about it.
-- **Dark mode** is in the top bar. SevenNews follows your device theme until you choose one and remembers the choice in that browser.
+- **Dark mode** is in the top bar. The reader follows your device theme until you choose one and remembers the choice in that browser.
 - **Practice recall** in the article reader starts a card linked to the story. Write a question and a short reference answer in your own words. In **Recall**, try answering before you reveal the saved answer and rate how much you remembered. Successful reviews use gaps of 1, 3, 7, 14, and 30 days. Missed cards return in ten minutes and partly recalled cards return the next day. Each browser keeps its own cards and review schedule.
 - In **Recall → Spanish**, add a Spanish phrase and its English meaning or start with eight everyday phrases. Switch between **English → Spanish** and **Spanish → English** to review. Each direction follows its own spaced review schedule.
-- **Learn** has a rotating deep read and reference material on AI, computer science, paleontology, science, world history, and Switzerland. Search English Wikipedia or tap a followed topic to look it up. Read Wikipedia text in SevenNews and use **Practice recall** to make a card from it. SevenNews requests Wikipedia text directly from Wikimedia in your browser and links to the original for citations, images, and tables. Reference collections such as the historical dictionary and OpenStax open on their own sites. **Learning in the news** opens the latest news for those subjects.
+- **Learn** has a rotating deep read and reference material on AI, computer science, paleontology, science, world history, and Switzerland. Search English Wikipedia or tap a followed topic to look it up. Use **Practice recall** to make a card from a Wikipedia article. The reader requests Wikipedia text directly from Wikimedia in your browser and links to the original for citations, images, and tables. Reference collections such as the historical dictionary and OpenStax open on their own sites. **Learning in the news** opens the latest news for those subjects.
 - **Today’s workout** is on the front page. The weekly plan runs upper-body strength on Monday and Thursday, lower-body strength on Tuesday and Friday, cardio on Wednesday and Saturday, and stretching on Sunday. It follows your device’s local date.
 - **Print edition** opens a personal A4 newspaper. Choose **Print / Save PDF** to save or print it through your browser. The front page starts with wisdom, a book summary, and philosophy, with a link to recent research. The private reader checks publishers for full news stories and selects at most two AI and computer science stories and two world stories. If a category has no suitable complete story, it uses a labeled background feature where available. The public site offers a reading edition and a link to the private reader. Generated PDFs stay on your device.
-- **Archive.** The public news snapshot covers up to the past seven days as reported by the source feeds. The private reader stores collected metadata in SQLite without an automatic expiry and shows the newest 900 stories plus any saved stories. Full text enters the local cache when the ordinary reader opens an accessible story. SevenNews does not create a separate archive of daily PDFs.
+- **Archive.** The public news snapshot covers up to the past seven days as reported by the source feeds. The private reader stores collected metadata in SQLite without an automatic expiry and shows the newest 900 stories plus any saved stories. Full text enters the local cache when the ordinary reader opens an accessible story. Daily PDFs are saved through your browser’s print dialog.
 - **Geography** asks where a named place is. Tap the map, then give its capital or local equivalent and estimate its population. Use a whole count or add `m` for millions. The map has regional views, zoom, and dots for small places. The daily rotation includes 198 entries, covering the 193 UN members, both UN observer states, Kosovo, Taiwan, and the Gaza Strip as a separate geography entry within the State of Palestine. Population answers show their date and source. The map uses [Natural Earth](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/) boundaries. Run `python build_geography.py` to regenerate the bundled data.
 - **Today** shows 42 distinct stories by default when enough are available. It starts with stories published over the past 24 hours, gives Switzerland, world news, and learning each a section, and fills gaps with clearly labeled stories from earlier in the week. **Show more stories** reveals additional new articles in batches of 24. Use **More like this**, **Less like this**, and **Save** in the article reader.
-- **Feed sources** lists refresh results. The app checks feeds at startup and every 30 minutes. **Refresh** requests an immediate check. SevenNews shows a labeled starter edition before it gets live feed items.
+- **Feed sources** lists refresh results. The app checks feeds at startup and every 30 minutes. **Refresh** requests an immediate check. The reader shows a labeled starter edition before it gets live feed items.
 - **Compare coverage** shows other reporting when headline matching finds it. The starter Swiss vote also includes official results and documented party positions.
-- When the reader can access the text, it opens the full story in-app. If a publisher returns a preview, requires a subscription, or prevents extraction, SevenNews labels the available content. Public arXiv PDFs open in the reader. An optional `SEVENNEWS_UNPAYWALL_EMAIL` enables open-access PDF lookups by DOI on supported sites.
-- Add your library portal under **Feed sources → University access**. SevenNews uses the link to support sign-in through your university for restricted papers.
+- When the reader can access the text, it opens the full story in-app. If a publisher returns a preview, requires a subscription, or prevents extraction, the reader labels the available content. Public arXiv PDFs open in the reader. An optional `SEVENNEWS_UNPAYWALL_EMAIL` enables open-access PDF lookups by DOI on supported sites.
+- Add your library portal under **Feed sources → University access** to sign in through your university for restricted papers.
 
 The source list is in `sources.json`. The app uses Python's standard library and SQLite, with a browser interface written in HTML, CSS, and JavaScript.
 
@@ -56,7 +58,7 @@ Open [localhost:8081](http://localhost:8081/). Topics, saved articles, ratings, 
 
 For private access from anywhere, install [Tailscale](https://tailscale.com/docs/install) on the host and your phone and sign both devices into the same personal Tailscale network.
 
-1. Start SevenNews on port 8080. In an Administrator terminal on Windows, run `tailscale serve --bg 8080`. Follow the HTTPS setup prompt if it appears, then copy the `https://…ts.net` address shown by [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve).
+1. Start the reader on port 8080. In an Administrator terminal on Windows, run `tailscale serve --bg 8080`. Follow the HTTPS setup prompt if it appears, then copy the `https://…ts.net` address shown by [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve).
 2. Restart the Python app from PowerShell with `SEVENNEWS_ORIGIN` set to that address:
 
    ```powershell
@@ -66,6 +68,6 @@ For private access from anywhere, install [Tailscale](https://tailscale.com/docs
 
    For Docker, put `SEVENNEWS_ORIGIN=https://your-device.your-network.ts.net` in `.env` and run `docker compose up --build -d`.
 
-3. Open the HTTPS address on your phone while Tailscale is connected. The host needs to be awake and running SevenNews.
+3. Open the HTTPS address on your phone while Tailscale is connected. The host needs to be awake and running the reader.
 
-For access while your PC is off, the same Docker Compose app can run on an [Oracle Cloud Always Free VM](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm). Use an Always Free-eligible instance and persistent volume in the account's home region, install Tailscale on the VM, and follow the same Serve setup from Linux. Keep SevenNews's port on loopback and access it through your private Tailscale network. Oracle can reclaim idle free instances, and capacity varies by region.
+For access while your PC is off, the same Docker Compose app can run on an [Oracle Cloud Always Free VM](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm). Use an Always Free-eligible instance and persistent volume in the account's home region, install Tailscale on the VM, and follow the same Serve setup from Linux. Keep the reader's port on loopback and access it through your private Tailscale network. Oracle can reclaim idle free instances, and capacity varies by region.

@@ -169,7 +169,7 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     } catch {
       if (!mounted.isConnected) return;
       const url = searching ? wikiSearch(value) : wikiPage(value);
-      output.innerHTML = '<p class="empty" role="status">SevenNews couldn’t load this from Wikipedia.</p>'
+      output.innerHTML = '<p class="empty" role="status">This page couldn’t be loaded from Wikipedia.</p>'
         + outside(url, "Try on Wikipedia", "button secondary");
     } finally {
       clearTimeout(timeout);

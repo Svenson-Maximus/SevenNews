@@ -476,7 +476,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.request_origin():
-            self.json({"error": "Use the local or configured SevenNews address."}, 403)
+            self.json({"error": "Use the local or configured address for SEVEN."}, 403)
             return
         path = urlsplit(self.path).path
         if path in STATIC_FILES:
@@ -515,7 +515,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         expected_origin = self.request_origin()
         if not expected_origin or (origin and origin != expected_origin):
-            self.json({"error": "The request must come from SevenNews."}, 403)
+            self.json({"error": "The request must come from this site."}, 403)
             return
         if self.headers.get_content_type() != "application/json":
             self.json({"error": "Send JSON for this action."}, 415)
@@ -558,7 +558,7 @@ def run():
                 RequestHandler.app.start_refresh()
                 time.sleep(1800)
         threading.Thread(target=background, daemon=True).start()
-    print(f"SevenNews is available at http://localhost:{port}", flush=True)
+    print(f"SEVEN. is available at http://localhost:{port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -166,7 +166,7 @@ function createRecall({content, escapeHTML, safeLink, notify}) {
       }
       draft = null;
     } catch {
-      panel = '<p class="form-status" role="alert">SevenNews could not load your cards from browser storage.</p>';
+      panel = '<p class="form-status" role="alert">Your cards could not be loaded from browser storage.</p>';
     }
     content.innerHTML = `<div class="recall-page" data-recall-page="${escapeHTML(hash)}">
       <div class="page-intro"><div>
