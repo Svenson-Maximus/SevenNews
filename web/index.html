@@ -4,22 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="SevenNews is your private daily briefing.">
-  <meta name="theme-color" content="#f8f7f3">
+  <meta name="theme-color" content="#faf8f3">
   <title>SevenNews</title>
-  <link rel="icon" href="favicon.ico">
+  <link rel="icon" type="image/png" href="sven-mark.png">
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <script src="recall.js" defer></script>
   <script src="learn.js" defer></script>
+  <script src="geography.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header">
     <div class="shell masthead">
+      <time class="masthead-date" id="masthead-date"></time>
       <a class="brand" href="#today" aria-label="SevenNews home">
-        <span class="brand-mark" aria-hidden="true">7</span>
-        <span>Seven<span class="brand-accent">News</span></span>
+        <img class="brand-mark" src="sven-mark.png" alt="" width="56" height="56">
+        <span>SevenNews</span>
       </a>
       <div class="header-actions">
         <button class="quiet search-toggle" type="button" id="search-toggle" aria-controls="search-form" aria-expanded="false">
@@ -36,9 +38,10 @@
     <div class="nav-bar">
       <nav class="shell navigation" aria-label="Main navigation">
         <a href="#today" data-view="today">Today</a>
-        <a href="#switzerland" data-view="switzerland">Switzerland</a>
-        <a href="#world" data-view="world">World</a>
+        <a href="#switzerland" data-view="switzerland" class="topic-switzerland">Switzerland</a>
+        <a href="#world" data-view="world" class="topic-world">World</a>
         <a href="#learn" data-view="learn">Learn</a>
+        <a href="#geography" data-view="geography" class="topic-geography">Geography</a>
         <a href="#recall" data-view="recall">Recall</a>
         <a href="#topics" data-view="topics">Topics</a>
         <a href="#saved" data-view="saved">Saved</a>

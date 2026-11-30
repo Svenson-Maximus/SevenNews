@@ -11,8 +11,9 @@
   function apply() {
     const dark = choice === "dark" || (choice !== "light" && systemTheme.matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    document.querySelector('meta[name="theme-color"]').content = dark ? "#151b18" : "#f8f7f3";
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#191919" : "#faf8f3";
     document.querySelector("#theme-toggle")?.setAttribute("aria-pressed", String(dark));
+    window.dispatchEvent(new Event("sevennews-theme"));
   }
 
   apply();

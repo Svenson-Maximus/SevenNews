@@ -4,35 +4,35 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
   const wikipedia = "https://en.wikipedia.org";
   const license = "https://creativecommons.org/licenses/by-sa/4.0/";
   const shelves = [
-    {name: "AI & computer science", readings: [
+    {name: "AI & computer science", topic: "technology", readings: [
       ["Transformer (deep learning architecture)", "How attention lets a model weigh different parts of its input."],
       ["Computational complexity theory", "What makes a problem easy or hard for a computer to solve?"],
       ["Public-key cryptography", "How two people can communicate securely without first sharing a secret."],
     ], sources: [
       ["Introduction to Algorithms", "Lecture notes on searching, sorting, graphs, and more.", "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/pages/lecture-notes/", "MIT OpenCourseWare"],
     ]},
-    {name: "Paleontology", readings: [
+    {name: "Paleontology", topic: "paleontology", readings: [
       ["Feathered dinosaur", "Fossil evidence that traces feathers back beyond modern birds."],
       ["Burgess Shale", "How exceptional fossil preservation reveals soft-bodied Cambrian animals."],
       ["Cretaceous–Paleogene extinction event", "How geology and fossils record an extinction 66 million years ago."],
     ], sources: [
       ["How scientists date fossils", "A guide to relative dating and radiometric methods.", "https://humanorigins.si.edu/evidence/dating", "Smithsonian Institution"],
     ]},
-    {name: "Science & how we know", readings: [
+    {name: "Science & how we know", topic: "science", readings: [
       ["Plate tectonics", "The evidence behind a theory that explains continents, earthquakes, and volcanoes."],
       ["Polymerase chain reaction", "How repeated cycles can make many copies of a fragment of DNA."],
       ["Replication crisis", "Why researchers try to repeat experiments and what happens when results differ."],
     ], sources: [
       ["How we find exoplanets", "Five methods astronomers use to detect planets around other stars.", "https://science.nasa.gov/exoplanets/facts/", "NASA Science"],
     ]},
-    {name: "World history & society", readings: [
+    {name: "World history & society", topic: "history", readings: [
       ["Indian Ocean trade", "The sea routes that linked East Africa, the Middle East, and Asia."],
       ["History of writing", "How different societies began recording language and keeping accounts."],
       ["Demographic transition", "Why birth and death rates change as societies develop."],
     ], sources: [
       ["World History to 1500", "A global history textbook with maps, primary sources, and chapter exercises.", "https://openstax.org/books/world-history-volume-1/pages/1-introduction", "OpenStax"],
     ]},
-    {name: "Switzerland", readings: [
+    {name: "Switzerland", topic: "switzerland", readings: [
       ["Federal Constitution of the Swiss Confederation", "The framework for the federal government and the rights it protects."],
       ["Old Swiss Confederacy", "How the alliances that preceded modern Switzerland formed and expanded."],
       ["Languages of Switzerland", "How Switzerland’s languages vary by region and how their legal status differs."],
@@ -68,18 +68,19 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     const today = new Date();
     const day = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86_400_000);
     const reading = readings[day % readings.length];
+    const topic = shelves.find(shelf => shelf.readings.includes(reading)).topic;
     return `<div class="page-intro"><div><h1 tabindex="-1">Learn</h1>
       <p>Deep reads on your interests and the world beyond them.</p></div>
       <a href="#learn/news" class="button secondary">Learning in the news</a></div>
       ${searchBar()}
       <div id="learn-topics"></div>
-      <section class="learn-feature" aria-labelledby="learn-feature-title">
+      <section class="learn-feature topic-${topic}" aria-labelledby="learn-feature-title">
         <div><p class="story-meta">Today’s deep read · Wikipedia</p>
         <h2 id="learn-feature-title">${escapeHTML(reading[0])}</h2>
         <p>${escapeHTML(reading[1])}</p></div>
         <a class="button secondary" href="${articlePage(reading[0])}">Read article</a>
       </section>
-      <div class="learn-shelves">${shelves.map(shelf => `<section class="learn-shelf">
+      <div class="learn-shelves">${shelves.map(shelf => `<section class="learn-shelf topic-${shelf.topic}">
         <h2>${escapeHTML(shelf.name)}</h2>
         <ul>${[...shelf.readings, ...shelf.sources].map(readingCard).join("")}</ul>
       </section>`).join("")}</div>`;

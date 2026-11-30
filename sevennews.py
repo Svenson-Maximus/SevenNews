@@ -40,7 +40,10 @@ STATIC_FILES = {
     "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
     "/recall.js": ("recall.js", "text/javascript; charset=utf-8"),
     "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
+    "/geography.js": ("geography.js", "text/javascript; charset=utf-8"),
+    "/geography-data.json": ("geography-data.json", "application/json; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/sven-mark.png": ("sven-mark.png", "image/png"),
     "/favicon.ico": ("favicon.ico", "image/x-icon"),
 }
 LOCAL_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?", re.I)

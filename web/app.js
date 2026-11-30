@@ -13,8 +13,8 @@ const learning = new Set(["Science", "History", "Paleontology"]);
 const categoryNames = {Technology: "AI & computer science", Paleontology: "Paleontology"};
 const sections = [
   {name: "For you", key: "interests"},
-  {name: "Switzerland", key: "switzerland", page: "switzerland"},
-  {name: "World", key: "world", page: "world"},
+  {name: "Switzerland", key: "switzerland", page: "switzerland", topic: "switzerland"},
+  {name: "World", key: "world", page: "world", topic: "world"},
   {name: "Learning in the news", key: "learn", page: "learn/news"},
 ];
 const ADDITIONAL_PAGE_SIZE = 24;
@@ -41,7 +41,7 @@ function formattedDate(value, options = {month: "short", day: "numeric", year: "
 
 function view() {
   const [name, parameter] = (location.hash.slice(1) || "today").split("/");
-  const pages = ["today", "switzerland", "world", "learn", "recall", "topics", "saved", "sources", "topic", "search"];
+  const pages = ["today", "switzerland", "world", "learn", "geography", "recall", "topics", "saved", "sources", "topic", "search"];
   return {name: pages.includes(name) ? name : "today", parameter};
 }
 
@@ -77,6 +77,7 @@ function safeLink(value) {
 
 const recall = createRecall({content, escapeHTML, safeLink, notify});
 const learn = createLearn({content, escapeHTML, safeLink, recall});
+const geography = createGeography({content, escapeHTML, normalized});
 
 function meta(story) {
   const parts = [story.source, formattedDate(story.date)];
@@ -94,8 +95,8 @@ function bookmark(story, text = false) {
 
 function card(story, featured = false) {
   const original = window.sevenNewsPages && safeLink(story.url);
-  return '<article class="story ' + (featured ? "story-featured" : "") + '">'
-    + '<div class="story-top"><span class="category ' + story.category.toLowerCase() + '">' + escapeHTML(storyLabel(story))
+  return '<article class="story topic-' + escapeHTML(story.category.toLowerCase()) + (featured ? " story-featured" : "") + '">'
+    + '<div class="story-top"><span class="category">' + escapeHTML(storyLabel(story))
     + "</span>" + bookmark(story) + "</div>"
     + '<h' + (featured ? "2" : "3") + '><button class="story-title" type="button" data-action="read" data-id="'
     + story.id + '">' + escapeHTML(story.title) + "</button></h" + (featured ? "2" : "3") + ">"
@@ -135,7 +136,8 @@ function topicSidebar(topics) {
 
 function briefingSection(section, stories) {
   if (!stories.length) return "";
-  return '<section class="briefing-section"><div class="section-heading"><h2>' + section.name + "</h2>"
+  return '<section class="briefing-section' + (section.topic ? " topic-" + section.topic : "") + '">'
+    + '<div class="section-heading"><h2>' + section.name + "</h2>"
     + (section.page ? '<a class="text-button" href="#' + section.page + '">View all</a>' : "")
     + "</div>" + storyList(stories) + "</section>";
 }
@@ -151,7 +153,6 @@ function today(overview) {
   const extra = briefing.extra.slice(0, state.expanded).map(id => byId.get(id));
   const left = briefing.extra.length - extra.length;
   const showing = briefing.freshCount + extra.length;
-  const dateLabel = formattedDate(new Date().toISOString(), {weekday: "long", month: "long", day: "numeric"});
   const updated = overview.sources.some(source => source.count > 0);
   const status = window.sevenNewsPages ? "Scheduled edition"
     : overview.liveCount ? (updated ? "Live feeds" : "Cached feeds") : "Starter edition";
@@ -161,9 +162,11 @@ function today(overview) {
   const hero = lead ? '<div class="lead">' + card(lead, true) + voteCard(lead) + "</div>" : "";
   const moreButton = left ? '<div class="briefing-more"><button type="button" class="button secondary" data-action="more-stories">'
     + "Show " + Math.min(left, ADDITIONAL_PAGE_SIZE) + " more " + (left === 1 ? "story" : "stories") + "</button></div>" : "";
-  return '<div class="page-intro"><div><p class="eyebrow">' + escapeHTML(dateLabel)
-    + '</p><h1>Your briefing</h1>' + (count ? '<p class="briefing-count">' + count + "</p>" : "")
+  return '<div class="page-intro"><div><h1>Your briefing</h1>'
+    + (count ? '<p class="briefing-count">' + count + "</p>" : "")
     + '</div><a class="edition-status" href="#sources">' + status + '</a></div>'
+    + '<a class="geography-link topic-geography" href="#geography"><strong>Daily geography</strong>'
+    + '<span>Find the country, name its capital, and estimate its population</span><span aria-hidden="true">→</span></a>'
     + '<div class="front-layout"><div class="front-main">' + hero
     + sections.map(section => briefingSection(section,
       briefing.sections[section.key].filter(id => id !== lead?.id).map(id => byId.get(id)))).join("")
@@ -237,7 +240,13 @@ function render() {
   const current = view();
   const overview = state.overview;
   const library = current.name === "learn" && current.parameter !== "news";
-  if (!overview && current.name !== "recall" && !library) return;
+  const dateNow = new Date();
+  const date = document.querySelector("#masthead-date");
+  date.dateTime = [dateNow.getFullYear(), dateNow.getMonth() + 1, dateNow.getDate()]
+    .map(value => String(value).padStart(2, "0")).join("-");
+  date.textContent = formattedDate(date.dateTime, {weekday: "short", month: "short", day: "numeric"});
+  if (current.name !== "geography") geography.leave();
+  if (!overview && current.name !== "recall" && current.name !== "geography" && !library) return;
   document.querySelectorAll("[data-view]").forEach(link => {
     const selected = link.dataset.view === current.name || (current.name === "topic" && link.dataset.view === "topics");
     if (selected) link.setAttribute("aria-current", "page");
@@ -245,6 +254,10 @@ function render() {
   });
   if (current.name === "recall") {
     recall.render();
+    return;
+  }
+  if (current.name === "geography") {
+    geography.render();
     return;
   }
   if (library) {
@@ -313,7 +326,7 @@ function renderReader(story) {
   const related = story.related.map(item => '<li><span>' + escapeHTML(item.source)
     + '</span><button class="text-button" type="button" data-action="read" data-id="' + item.id + '">'
     + escapeHTML(item.title) + "</button></li>").join("");
-  readerContent.innerHTML = '<div class="reader-category"><span class="category ' + story.category.toLowerCase() + '">'
+  readerContent.innerHTML = '<div class="reader-category topic-' + escapeHTML(story.category.toLowerCase()) + '"><span class="category">'
     + escapeHTML(storyLabel(story)) + "</span>" + (modes[story.mode] ? '<span class="label">' + modes[story.mode] + "</span>" : "")
     + '</div><h1 id="reader-title">' + escapeHTML(story.title) + '</h1><p class="story-meta">' + meta(story) + "</p>"
     + '<div class="reader-actions">' + bookmark(current, true)
@@ -391,7 +404,7 @@ searchForm.addEventListener("submit", event => {
 window.addEventListener("hashchange", () => {
   state.editing = null;
   render();
-  if (["recall", "learn"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
+  if (["recall", "learn", "geography"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
   window.scrollTo(0, 0);
 });
 
@@ -530,7 +543,7 @@ document.addEventListener("submit", async event => {
 render();
 sync().catch(error => {
   const {name, parameter} = view();
-  if (name !== "recall" && (name !== "learn" || parameter === "news")) {
+  if (name !== "recall" && name !== "geography" && (name !== "learn" || parameter === "news")) {
     content.innerHTML = '<p class="empty">' + escapeHTML(error.message || "SevenNews could not load.") + "</p>";
   }
 });
