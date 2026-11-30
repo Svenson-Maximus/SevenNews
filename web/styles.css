@@ -185,6 +185,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   text-decoration: none;
 }
 .edition-status:hover { color: var(--brand-strong); background: var(--pale); }
+.workout-today { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .9rem; padding-bottom: .6rem; }
+.workout-today strong { font: 700 1.1rem var(--serif); }
+.workout-today span { color: var(--muted); font-size: .92rem; }
 .geography-link {
   display: flex;
   flex-wrap: wrap;
@@ -377,9 +380,12 @@ select { appearance: none; padding-right: 2.1rem; background-image: linear-gradi
 .geo-page .eyebrow, .geo-question h2 { color: var(--topic); }
 .geo-question h2 { font-size: clamp(1.85rem, 4vw, 2.8rem); line-height: 1.12; }
 .geo-question > p { margin-top: .4rem; }
-.geo-tools { display: flex; align-items: center; gap: .65rem; margin-block: .9rem .5rem; }
+.geo-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-block: .9rem .5rem; }
 .geo-tools select { width: auto; max-width: 100%; }
-#geo-map { display: block; width: 100%; height: auto; aspect-ratio: 2.12; background: var(--map-water); cursor: crosshair; }
+.geo-zoom { display: flex; gap: .3rem; }
+.geo-zoom .button { min-width: 2.75rem; padding-inline: .5rem; font-size: 1.05rem; }
+.geo-zoom .button:disabled { cursor: default; }
+#geo-map { display: block; width: 100%; height: auto; aspect-ratio: 2.12; background: var(--map-water); cursor: crosshair; touch-action: manipulation; }
 .geo-map-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .7rem; margin-top: .45rem; }
 .geo-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-block: .9rem; }
 .geo-fields label { display: block; margin-bottom: .3rem; font-weight: 600; }

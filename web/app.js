@@ -18,6 +18,10 @@ const sections = [
   {name: "Learning in the news", key: "learn", page: "learn/news"},
 ];
 const ADDITIONAL_PAGE_SIZE = 24;
+const workouts = [
+  "Stretching", "Upper-body strength", "Lower-body strength", "Cardio",
+  "Upper-body strength", "Lower-body strength", "Cardio",
+];
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -165,6 +169,8 @@ function today(overview) {
   return '<div class="page-intro"><div><h1>Your briefing</h1>'
     + (count ? '<p class="briefing-count">' + count + "</p>" : "")
     + '</div><a class="edition-status" href="#sources">' + status + '</a></div>'
+    + '<aside class="workout-today"><strong>Today’s workout</strong><span id="workout-today">'
+    + workouts[new Date().getDay()] + '</span></aside>'
     + '<a class="geography-link topic-geography" href="#geography"><strong>Daily geography</strong>'
     + '<span>Find the country, name its capital, and estimate its population</span><span aria-hidden="true">→</span></a>'
     + '<div class="front-layout"><div class="front-main">' + hero
@@ -236,15 +242,21 @@ function listPage(title, stories, description, empty) {
     + "</div></div>" + storyList(stories, empty);
 }
 
-function render() {
-  const current = view();
-  const overview = state.overview;
-  const library = current.name === "learn" && current.parameter !== "news";
+function updateDate() {
   const dateNow = new Date();
   const date = document.querySelector("#masthead-date");
   date.dateTime = [dateNow.getFullYear(), dateNow.getMonth() + 1, dateNow.getDate()]
     .map(value => String(value).padStart(2, "0")).join("-");
   date.textContent = formattedDate(date.dateTime, {weekday: "short", month: "short", day: "numeric"});
+  const workout = document.querySelector("#workout-today");
+  if (workout) workout.textContent = workouts[dateNow.getDay()];
+}
+
+function render() {
+  const current = view();
+  const overview = state.overview;
+  const library = current.name === "learn" && current.parameter !== "news";
+  updateDate();
   if (current.name !== "geography") geography.leave();
   if (!overview && current.name !== "recall" && current.name !== "geography" && !library) return;
   document.querySelectorAll("[data-view]").forEach(link => {
@@ -406,6 +418,10 @@ window.addEventListener("hashchange", () => {
   render();
   if (["recall", "learn", "geography"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
   window.scrollTo(0, 0);
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) updateDate();
 });
 
 reader.addEventListener("close", () => {
