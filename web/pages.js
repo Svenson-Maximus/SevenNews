@@ -159,6 +159,7 @@
 
   window.sevenNewsPages = async (url, input) => {
     if (!edition || url === "/api/refresh") await loadEdition();
+    if (url === "/api/research") return edition.research || {};
     const prefs = profile();
     const stories = new Map(Object.entries(prefs.saved));
     edition.articles.forEach(story => stories.set(story.id, story));

@@ -18,6 +18,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 MAX_FEED = 5_000_000
 MAX_ARTICLE = 2_500_000
 MAX_PDF = 18_000_000
+FOSSIL_IMAGE_HOSTS = ("phys.org", "scx2.b-cdn.net", "pensoft.net", "sciencedaily.com")
 PUBLICATION_HOSTS = (
     "admin.ch", "arxiv.org", "heise.de", "srf.ch", "aljazeera.com",
     "nhm.ac.uk", "quantamagazine.org", "nationalmuseum.ch", "pensoft.net",
@@ -34,6 +35,11 @@ IGNORE = re.compile(
 )
 ACCESS_MARKER = re.compile(r'"isAccessibleForFree"\s*:\s*(?:false|"false")', re.I)
 MAIN_MARKER = re.compile(r"article[-_ ]?(?:body|content)|story[-_ ]?(?:body|content)|post[-_ ]?content", re.I)
+PRINT_BODY = re.compile(r"(?:^|\s)(?:article-main|article__body|story_text|postBody|entry-content|snm-text)(?:$|\s)", re.I)
+PRINT_IGNORE = re.compile(r"(?:^|[\s_-])(?:article-main__more|support|explore|sharing|sharebar|tags|tag-list|"
+                          r"carousel|slideshow|gallery|socialshare|article-footer)(?:$|[\s_-])", re.I)
+PRINT_CLUTTER = re.compile(r"^(?:per e-mail teilen|link kopieren|copied to clipboard|share this article|"
+                           r"after newsletter promotion|live blog live updates|published \d+ \w+ ago)\b", re.I)
 VOID = frozenset("area base br col embed hr img input link meta param source track wbr".split())
 SKIP = frozenset("aside button footer form header iframe nav noscript script style svg template".split())
 BLOCK = {"p": "p", "h2": "h2", "h3": "h3", "li": "bullet", "pre": "code", "blockquote": "quote"}
@@ -101,12 +107,13 @@ def fetch(url, hosts, limit, accept):
 
 
 class ArticleHTML(HTMLParser):
-    def __init__(self):
+    def __init__(self, *, printable=False):
         super().__init__(convert_charrefs=True)
         self.stack = []
         self.open_blocks = []
         self.blocks = []
         self.metadata = {}
+        self.printable = printable
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
@@ -118,19 +125,27 @@ class ArticleHTML(HTMLParser):
             self.handle_data("\n")
         if tag in VOID:
             return
-        parent = self.stack[-1] if self.stack else ("", False, 0)
+        parent = self.stack[-1] if self.stack else ("", False, 0, False)
         label = " ".join(attrs.get(key) or "" for key in ("id", "class", "role"))
+        if self.printable:
+            label += " " + (attrs.get("data-testid") or "")
         excluded = parent[1] or tag in SKIP or bool(IGNORE.search(label))
+        if self.printable and PRINT_IGNORE.search(label):
+            excluded = True
         priority = parent[2]
         if tag == "main":
             priority = max(priority, 1)
         if tag == "article" or MAIN_MARKER.search(label) or attrs.get("itemprop") == "articleBody":
             priority = 2
-        self.stack.append((tag, excluded, priority))
-        if tag in BLOCK and not excluded:
+        if self.printable and PRINT_BODY.search(label):
+            priority = 3
+        swiss_text = self.printable and tag == "section" and "snm-text" in label.split()
+        self.stack.append((tag, excluded, priority, swiss_text))
+        kind = "p" if tag == "span" and parent[3] else BLOCK.get(tag)
+        if kind and not excluded:
             if tag == "p" and self.open_blocks and self.open_blocks[-1][1] in ("bullet", "quote"):
                 return
-            self.open_blocks.append((len(self.stack), BLOCK[tag], priority, []))
+            self.open_blocks.append((len(self.stack), kind, priority, []))
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -156,13 +171,15 @@ class ArticleHTML(HTMLParser):
         if self.open_blocks and self.stack and not self.stack[-1][1]:
             self.open_blocks[-1][3].append(data)
 
-    def result(self, minimum=120):
+    def result(self, minimum=120, *, strict=False):
         self.close_after(0)
-        for floor in (2, 1, 0):
+        for floor in ((3, 2) if strict else (2, 1, 0)):
             blocks = [block for priority, block in self.blocks if priority >= floor]
+            if strict:
+                blocks = [block for block in blocks if not PRINT_CLUTTER.search(block["text"])]
             word_count = sum(len(block["text"].split()) for block in blocks if block["type"] != "h2")
             if word_count >= minimum:
-                return blocks[:180]
+                return blocks if strict else blocks[:180]
         return []
 
 
@@ -299,13 +316,13 @@ def find_open_pdf(doi, email):
     return ""
 
 
-def article_body(article, hosts, unpaywall_email):
+def article_body(article, hosts, unpaywall_email, *, printable=False):
     paper = article["kind"] != "Article"
     if article.get("pdf"):
         return {"mode": "paper", "blocks": [], "pdf": article["pdf"]}
     if article.get("locked"):
         return {"mode": "restricted", "blocks": []}
-    if article.get("feed_blocks"):
+    if article.get("feed_blocks") and not printable:
         return {"mode": "full", "blocks": article["feed_blocks"]}
     try:
         data, content_type, charset = fetch(article["url"], hosts, MAX_ARTICLE, "text/html")
@@ -320,7 +337,7 @@ def article_body(article, hosts, unpaywall_email):
         page = data.decode(charset or "utf-8", errors="replace")
     except LookupError:
         page = data.decode("utf-8", errors="replace")
-    parser = ArticleHTML()
+    parser = ArticleHTML(printable=printable)
     parser.feed(page)
     locked = bool(ACCESS_MARKER.search(page))
     if paper:
@@ -332,7 +349,29 @@ def article_body(article, hosts, unpaywall_email):
             return {"mode": "restricted", "blocks": [], "doi": doi}
     if locked:
         return {"mode": "restricted", "blocks": []}
-    blocks = parser.result()
+    blocks = parser.result(strict=printable)
     if blocks:
-        return {"mode": "full", "blocks": blocks}
+        if printable and any(re.search(
+            r"\b(?:read|continue reading) (?:the )?(?:full article|full story|rest of this article)\b|"
+            r"\b(?:subscribe|sign in|log in) to (?:continue|read the rest)\b",
+            block["text"], re.I,
+        ) for block in blocks[-4:]):
+            return {"mode": "preview", "blocks": []}
+        if printable and article["source_id"].startswith("heise-"):
+            advertising = next((i for i, block in enumerate(blocks)
+                                if re.match(r"^heise\+\s+ab\b", block["text"], re.I)), None)
+            if advertising is not None:
+                blocks = blocks[:advertising]
+        if printable and article["source_id"] == "guardian-world":
+            while blocks and blocks[-1]["type"] == "bullet" and len(blocks[-1]["text"].split()) <= 5:
+                blocks.pop()
+        if not blocks:
+            return {"mode": "preview", "blocks": []}
+        reading = {"mode": "full", "blocks": blocks}
+        if printable and article["category"] == "Paleontology":
+            image = clean_url(parser.metadata.get("og:image", ""))
+            if allowed_url(image, FOSSIL_IMAGE_HOSTS):
+                reading["image"] = image
+                reading["imageAlt"] = parser.metadata.get("og:image:alt", "")
+        return reading
     return {"mode": "preview", "blocks": []}

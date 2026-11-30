@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sevennews import DEFAULT_TOPICS, ROOT, collect_feeds
+from newspaper_research import research_for
 
 
 # Heise permits displaying its feed text with active links back to each article.
@@ -14,6 +15,7 @@ EXCERPT_SOURCES = {"heise-it", "heise-developer", "heise-security", "ct"}
 ASSETS = (
     "app.js", "theme.js", "pages.js", "recall.js", "learn.js", "geography.js",
     "geography-data.json", "styles.css", "sven-mark.png", "favicon.ico",
+    "editorial.js", "newspaper.js", "newspaper.css", "archaeopteryx.jpg",
 )
 PUBLIC_FIELDS = ("id", "title", "source", "category", "date", "kind", "tags", "url", "locked")
 OUTPUT_FILES = {*ASSETS, "index.html", "briefing.json", ".nojekyll"}
@@ -40,6 +42,7 @@ def public_edition(results, instant):
         "lastRefresh": instant.isoformat(timespec="seconds"),
         "articles": sorted(articles.values(), key=lambda story: story["date"], reverse=True),
         "sources": sources,
+        "research": research_for(instant.date()),
         "defaultTopics": [
             {"id": index, "name": name, "keywords": keywords, "boost": boost}
             for index, (name, keywords, boost) in enumerate(DEFAULT_TOPICS, 1)

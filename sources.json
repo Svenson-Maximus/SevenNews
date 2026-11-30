@@ -17,6 +17,7 @@
   {"id":"phys-science","name":"Phys.org Science","category":"Science","language":"en","url":"https://phys.org/rss-feed/breaking/","hosts":["phys.org"]},
   {"id":"phys-paleo","name":"Phys.org Paleontology","category":"Paleontology","language":"en","url":"https://phys.org/rss-feed/biology-news/paleontology/","hosts":["phys.org"]},
   {"id":"science-daily","name":"ScienceDaily","category":"Science","language":"en","url":"https://www.sciencedaily.com/rss/top/science.xml","hosts":["sciencedaily.com"]},
+  {"id":"science-daily-paleo","name":"ScienceDaily Paleontology","category":"Paleontology","language":"en","url":"https://www.sciencedaily.com/rss/fossils_ruins/paleontology.xml","hosts":["sciencedaily.com"]},
   {"id":"world-in-data","name":"Our World in Data","category":"Science","language":"en","url":"https://ourworldindata.org/atom.xml","hosts":["ourworldindata.org"]},
   {"id":"fossil-record","name":"Fossil Record","category":"Paleontology","language":"en","kind":"Journal article","url":"https://fr.pensoft.net/rss","hosts":["pensoft.net"]},
   {"id":"smithsonian-history","name":"Smithsonian History","category":"History","language":"en","url":"https://www.smithsonianmag.com/rss/history/","hosts":["smithsonianmag.com"]},

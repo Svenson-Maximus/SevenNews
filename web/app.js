@@ -45,7 +45,7 @@ function formattedDate(value, options = {month: "short", day: "numeric", year: "
 
 function view() {
   const [name, parameter] = (location.hash.slice(1) || "today").split("/");
-  const pages = ["today", "switzerland", "world", "learn", "geography", "recall", "topics", "saved", "sources", "topic", "search"];
+  const pages = ["today", "switzerland", "world", "learn", "philosophy", "newspaper", "geography", "recall", "topics", "saved", "sources", "topic", "search"];
   return {name: pages.includes(name) ? name : "today", parameter};
 }
 
@@ -82,6 +82,7 @@ function safeLink(value) {
 const recall = createRecall({content, escapeHTML, safeLink, notify});
 const learn = createLearn({content, escapeHTML, safeLink, recall});
 const geography = createGeography({content, escapeHTML, normalized});
+const newspaper = createNewspaper({content, request, escapeHTML, safeLink, formattedDate});
 
 function meta(story) {
   const parts = [story.source, formattedDate(story.date)];
@@ -152,23 +153,21 @@ function today(overview) {
   const byId = new Map(articles.map(story => [story.id, story]));
   const selected = new Set(Object.values(briefing.sections).flat());
   const included = articles.filter(story => selected.has(story.id));
-  const lead = included.find(story => overview.liveCount ? story.kind !== "Preprint" : story.vote) || included[0];
+  const lead = (overview.liveCount ? briefing.sections.interests.map(id => byId.get(id)).find(story => story?.kind === "Article")
+    : included.find(story => story.vote)) || included[0];
   const earlier = briefing.earlier.map(id => byId.get(id));
   const extra = briefing.extra.slice(0, state.expanded).map(id => byId.get(id));
   const left = briefing.extra.length - extra.length;
-  const showing = briefing.freshCount + extra.length;
   const updated = overview.sources.some(source => source.count > 0);
   const status = window.sevenNewsPages ? "Scheduled edition"
     : overview.liveCount ? (updated ? "Live feeds" : "Cached feeds") : "Starter edition";
-  const count = !overview.liveCount ? "" : (showing < briefing.availableFresh ? showing + " of " + briefing.availableFresh : showing)
-    + (showing === 1 && briefing.availableFresh === 1 ? " story" : " stories") + " from the past 24 hours"
-    + (earlier.length ? " · " + earlier.length + " from earlier this week" : "");
   const hero = lead ? '<div class="lead">' + card(lead, true) + voteCard(lead) + "</div>" : "";
   const moreButton = left ? '<div class="briefing-more"><button type="button" class="button secondary" data-action="more-stories">'
     + "Show " + Math.min(left, ADDITIONAL_PAGE_SIZE) + " more " + (left === 1 ? "story" : "stories") + "</button></div>" : "";
   return '<div class="page-intro"><div><h1>Your briefing</h1>'
-    + (count ? '<p class="briefing-count">' + count + "</p>" : "")
-    + '</div><a class="edition-status" href="#sources">' + status + '</a></div>'
+    + '</div><div class="briefing-actions"><a class="edition-status" href="#sources">' + status + '</a>'
+    + '<a class="button secondary" href="#newspaper">Print edition</a></div></div>'
+    + newspaper.lead()
     + '<aside class="workout-today"><strong>Today’s workout</strong><span id="workout-today">'
     + workouts[new Date().getDay()] + '</span></aside>'
     + '<a class="geography-link topic-geography" href="#geography"><strong>Daily geography</strong>'
@@ -258,9 +257,10 @@ function render() {
   const library = current.name === "learn" && current.parameter !== "news";
   updateDate();
   if (current.name !== "geography") geography.leave();
-  if (!overview && current.name !== "recall" && current.name !== "geography" && !library) return;
+  if (!overview && !["recall", "geography", "philosophy"].includes(current.name) && !library) return;
   document.querySelectorAll("[data-view]").forEach(link => {
-    const selected = link.dataset.view === current.name || (current.name === "topic" && link.dataset.view === "topics");
+    const selected = link.dataset.view === current.name || (current.name === "topic" && link.dataset.view === "topics")
+      || (current.name === "philosophy" && link.dataset.view === "learn");
     if (selected) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
@@ -270,6 +270,14 @@ function render() {
   }
   if (current.name === "geography") {
     geography.render();
+    return;
+  }
+  if (current.name === "newspaper") {
+    newspaper.render(overview);
+    return;
+  }
+  if (current.name === "philosophy") {
+    newspaper.philosophy();
     return;
   }
   if (library) {
@@ -416,7 +424,7 @@ searchForm.addEventListener("submit", event => {
 window.addEventListener("hashchange", () => {
   state.editing = null;
   render();
-  if (["recall", "learn", "geography"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
+  if (["recall", "learn", "geography", "philosophy"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
   window.scrollTo(0, 0);
 });
 
@@ -559,7 +567,7 @@ document.addEventListener("submit", async event => {
 render();
 sync().catch(error => {
   const {name, parameter} = view();
-  if (name !== "recall" && name !== "geography" && (name !== "learn" || parameter === "news")) {
+  if (!["recall", "geography", "philosophy"].includes(name) && (name !== "learn" || parameter === "news")) {
     content.innerHTML = '<p class="empty">' + escapeHTML(error.message || "SevenNews could not load.") + "</p>";
   }
 });

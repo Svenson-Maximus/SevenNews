@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from xml.etree.ElementTree import ParseError
 
 import feeds
+from newspaper_research import research_for
 
 
 ROOT = Path(__file__).resolve().parent
@@ -42,6 +43,10 @@ STATIC_FILES = {
     "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
     "/geography.js": ("geography.js", "text/javascript; charset=utf-8"),
     "/geography-data.json": ("geography-data.json", "application/json; charset=utf-8"),
+    "/editorial.js": ("editorial.js", "text/javascript; charset=utf-8"),
+    "/newspaper.js": ("newspaper.js", "text/javascript; charset=utf-8"),
+    "/newspaper.css": ("newspaper.css", "text/css; charset=utf-8"),
+    "/archaeopteryx.jpg": ("archaeopteryx.jpg", "image/jpeg"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/sven-mark.png": ("sven-mark.png", "image/png"),
     "/favicon.ico": ("favicon.ico", "image/x-icon"),
@@ -420,6 +425,17 @@ class SevenNews:
         except (OSError, ValueError):
             return None
 
+    def print_story(self, article_id):
+        with self.connect() as db:
+            article = self.find_article(db, article_id)
+        if article is None or article.get("starter") or article.get("locked") or article.get("kind") != "Article":
+            return None
+        hosts = SOURCES[article["source_id"]]["hosts"]
+        reading = feeds.article_body(article, hosts, self.email, printable=True)
+        if reading["mode"] != "full":
+            return None
+        return {**article_card(article), "url": article["url"], **reading}
+
 
 class RequestHandler(BaseHTTPRequestHandler):
     app = None
@@ -432,7 +448,12 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
-        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://en.wikipedia.org; frame-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
+        self.send_header("Content-Security-Policy", (
+            "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://en.wikipedia.org; "
+            "img-src 'self' https://phys.org https://*.phys.org https://scx2.b-cdn.net "
+            "https://pensoft.net https://*.pensoft.net https://sciencedaily.com https://*.sciencedaily.com; "
+            "frame-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
+        ))
         self.end_headers()
         try:
             self.wfile.write(data)
@@ -467,6 +488,15 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path == "/api/overview":
             self.json(self.app.overview())
             return
+        if path == "/api/research":
+            self.json(research_for(datetime.now(timezone.utc).date()))
+            return
+        printable = re.fullmatch(r"/api/print-article/([a-f0-9]{24})", path)
+        if printable:
+            article = self.app.print_story(printable[1])
+            if article:
+                self.json(article)
+                return
         matched = re.fullmatch(r"/api/(article|pdf)/([a-f0-9]{24})", path)
         if matched:
             if matched[1] == "article":

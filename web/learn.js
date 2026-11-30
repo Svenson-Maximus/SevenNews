@@ -71,7 +71,8 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     const topic = shelves.find(shelf => shelf.readings.includes(reading)).topic;
     return `<div class="page-intro"><div><h1 tabindex="-1">Learn</h1>
       <p>Deep reads on your interests and the world beyond them.</p></div>
-      <a href="#learn/news" class="button secondary">Learning in the news</a></div>
+      <div class="briefing-actions"><a href="#philosophy" class="button secondary">Philosophy today</a>
+      <a href="#learn/news" class="button secondary">Learning in the news</a></div></div>
       ${searchBar()}
       <div id="learn-topics"></div>
       <section class="learn-feature topic-${topic}" aria-labelledby="learn-feature-title">
