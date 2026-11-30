@@ -179,7 +179,7 @@ function today(overview) {
     + '<div id="briefing-extra">' + briefingSection({name: "More from the past 24 hours"}, extra) + "</div>"
     + moreButton
     + (!lead && !earlier.length ? '<p class="empty">No recent stories yet. Refresh to check the feeds.</p>' : "")
-    + "</div>" + topicSidebar(overview.topics) + "</div>";
+    + '<section id="daily-reads"></section></div>' + topicSidebar(overview.topics) + "</div>";
 }
 
 function topicPage(overview) {
@@ -255,7 +255,10 @@ function updateDate() {
     .map(value => String(value).padStart(2, "0")).join("-");
   date.textContent = formattedDate(date.dateTime, {weekday: "short", month: "short", day: "numeric"});
   const workout = document.querySelector("#workout-today");
-  if (workout) workout.textContent = workouts[dateNow.getDay()];
+  if (workout) {
+    workout.textContent = workouts[dateNow.getDay()];
+    learn.renderDaily(state.overview?.editorial?.readingPools, dateNow);
+  }
 }
 
 function render() {
@@ -292,7 +295,10 @@ function render() {
     return;
   }
   const articles = overview.articles;
-  if (current.name === "today") content.innerHTML = today(overview);
+  if (current.name === "today") {
+    content.innerHTML = today(overview);
+    learn.renderDaily(overview.editorial?.readingPools);
+  }
   if (current.name === "topics") content.innerHTML = topicPage(overview);
   if (current.name === "sources") content.innerHTML = sourcesPage(overview);
   if (current.name === "switzerland") content.innerHTML = listPage("Switzerland", articles.filter(story => story.category === "Switzerland"));
@@ -440,6 +446,9 @@ window.addEventListener("hashchange", () => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) updateDate();
 });
+window.setInterval(() => {
+  if (!document.hidden) updateDate();
+}, 60_000);
 
 reader.addEventListener("close", () => {
   state.article = null;

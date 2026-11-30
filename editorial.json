@@ -1,4 +1,21 @@
 {
+  "readingPools": {
+    "history": [
+      "Hanseatic League", "Mali Empire", "Haitian Revolution", "History of writing",
+      "Achaemenid Empire", "Meiji Restoration", "Great Zimbabwe", "Taiping Rebellion",
+      "Silk Road", "Federal Charter of 1291", "Indian Ocean trade", "Mughal Empire",
+      "Printing press", "Decolonisation of Africa", "Abbasid Caliphate", "Inca road system",
+      "Byzantine Empire", "Peace of Westphalia", "Delian League", "The Great Game"
+    ],
+    "evolution": [
+      "Evolution of cetaceans", "Mendelian inheritance", "Symbiogenesis", "Genetic drift",
+      "Evolution of the horse", "Chromosome", "Convergent evolution", "Cambrian explosion",
+      "Mitochondrial DNA", "Neutral theory of molecular evolution", "Feathered dinosaur",
+      "Genetic code", "Allopatric speciation", "Evolution of tetrapods", "DNA",
+      "History of molecular biology", "Human evolution", "Gene duplication",
+      "Nucleic acid double helix", "Balancing selection"
+    ]
+  },
   "ideas": [
     {
       "wisdom": {

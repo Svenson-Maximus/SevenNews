@@ -10,12 +10,14 @@ from tempfile import TemporaryDirectory
 from urllib.parse import quote
 
 from feeds import FOSSIL_IMAGE_HOSTS, clean_url, fetch
-from newspaper_content import ROOT, editorial_calendar, editorial_for
+from newspaper_content import ROOT, editorial_calendar, editorial_for, reading_features
 
 
-TITLE = "SEVEN."
 TAGLINE = "A daily exploration of things worth knowing"
 LABELS = {"Technology": "AI and computer science"}
+TARGET_MIN_PAGES = 7
+TARGET_MAX_PAGES = 13
+WIKI_LICENSE = "https://creativecommons.org/licenses/by-sa/4.0/"
 TEX_CHARACTERS = str.maketrans({
     "\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "%": r"\%", "#": r"\#", "&": r"\&",
     "_": r"\_", "$": r"\$", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
@@ -62,7 +64,15 @@ def news(story, image):
         tex(story.get("author", "")), link(story["url"], story["source"]), rf"\mbox{{{tex(date)}}}",
     )))
     items = [heading(label, story["title"], byline), image]
-    for block in story["blocks"]:
+    items.append(story_body(story["blocks"]))
+    if story.get("license"):
+        items.append(r"\source{" + link(story["license"], "CC BY 4.0") + "}")
+    return "\n\n".join(items)
+
+
+def story_body(blocks):
+    items = []
+    for block in blocks:
         text = block["text"]
         kind = block["type"]
         if kind in {"h2", "h3"}:
@@ -76,9 +86,16 @@ def news(story, image):
             ))
         else:
             items.append(tex(text))
-    if story.get("license"):
-        items.append(r"\source{" + link(story["license"], "CC BY 4.0") + "}")
     return "\n\n".join(items)
+
+
+def reading_feature(reading):
+    byline = link(reading["url"], "Wikipedia contributors")
+    return "\n".join((
+        heading(reading["category"], reading["title"], byline),
+        story_body(reading["blocks"]),
+        r"\par\source{Selected text, formatted for print · " + link(WIKI_LICENSE, "CC BY-SA 4.0") + "}",
+    ))
 
 
 def paper_feature(paper):
@@ -115,7 +132,7 @@ def image_for(story, work):
     return rf"\featureimage{{{filename}}}{{{credit}}}"
 
 
-def document(day, stories, paper, work):
+def document(day, stories, paper, work, extra_reading=()):
     editorial = editorial_for(day)
     background = editorial_calendar()["background"]
 
@@ -145,10 +162,11 @@ def document(day, stories, paper, work):
         fossil_image = r"\featureimage{archaeopteryx.jpg}{" + fossil_credit + " · " + fossil_license + "}"
     front = "\n".join((
         r"\begin{document}",
-        r"\thispagestyle{plain}",
+        r"\thispagestyle{front}",
+        r"\markboth{Front page}{Front page}",
         r"\begin{center}",
         r"\raisebox{0.12em}{\includegraphics[width=17mm]{sven-mark.png}}\hspace{3mm}"
-        + r"{\fontsize{52}{55}\selectfont\bfseries " + TITLE + r"}\par",
+        + r"{\fontsize{52}{55}\selectfont\bfseries\sevenwordmark}\par",
         r"{\large\itshape " + tex(TAGLINE) + r"}\par",
         r"{\small\sffamily\issuedate}",
         r"\end{center}",
@@ -173,10 +191,29 @@ def document(day, stories, paper, work):
               feature("Fossil feature", editorial["fossil"], fossil_image),
               feature("General knowledge", editorial["knowledge"])),
     ]
+    for reading in extra_reading:
+        parts.append(sheet(reading["category"], reading_feature(reading)))
     if paper:
         parts.append(sheet("Research", paper_feature(paper)))
     parts.append(r"\end{document}")
     return "\n".join(parts)
+
+
+def typeset(engine, work, text):
+    (work / "edition.tex").write_text(text, encoding="utf-8")
+    try:
+        result = subprocess.run(
+            [engine, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", "edition.tex"],
+            cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=50,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError("The newspaper took too long to typeset.") from error
+    pdf = work / "edition.pdf"
+    if result.returncode or not pdf.is_file():
+        reason = next((line for line in result.stdout.splitlines() if line.startswith("!")), "See XeLaTeX output.")
+        raise RuntimeError("XeLaTeX could not typeset the newspaper. " + reason)
+    count = re.search(r"Output written on edition\.pdf \((\d+) pages?\b", result.stdout)
+    return pdf.read_bytes(), int(count[1]) if count else None
 
 
 def compile_pdf(day, stories, paper):
@@ -187,16 +224,17 @@ def compile_pdf(day, stories, paper):
         work = Path(directory)
         for asset in ("sven-mark.png", "archaeopteryx.jpg"):
             shutil.copyfile(ROOT / "web" / asset, work / asset)
-        (work / "edition.tex").write_text(document(day, stories, paper, work), encoding="utf-8")
-        try:
-            result = subprocess.run(
-                [engine, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", "edition.tex"],
-                cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=50,
-            )
-        except subprocess.TimeoutExpired as error:
-            raise RuntimeError("The newspaper took too long to typeset.") from error
-        pdf = work / "edition.pdf"
-        if result.returncode or not pdf.is_file():
-            reason = next((line for line in result.stdout.splitlines() if line.startswith("!")), "See XeLaTeX output.")
-            raise RuntimeError("XeLaTeX could not typeset the newspaper. " + reason)
-        return pdf.read_bytes()
+        pdf, pages = typeset(engine, work, document(day, stories, paper, work))
+        while pages and pages > TARGET_MAX_PAGES:
+            optional = [category for category, entries in stories.items() if len(entries) > 1]
+            if not optional:
+                break
+            category = max(optional, key=lambda group: sum(len(block["text"].split()) for block in stories[group][-1]["blocks"]))
+            stories = {**stories, category: stories[category][:-1]}
+            pdf, pages = typeset(engine, work, document(day, stories, paper, work))
+        if pages and pages < TARGET_MIN_PAGES:
+            # Leave room for smaller columns and section headings on an edition with fewer stories.
+            extra = reading_features(day, (TARGET_MIN_PAGES + 1 - pages) * 780)
+            if extra:
+                pdf, _ = typeset(engine, work, document(day, stories, paper, work, extra))
+        return pdf

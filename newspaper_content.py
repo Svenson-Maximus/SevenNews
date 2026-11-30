@@ -6,7 +6,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote, urlencode
 from zoneinfo import ZoneInfo
+
+from feeds import fetch
 
 
 ROOT = Path(__file__).resolve().parent
@@ -26,6 +29,10 @@ PUBLIC_INTEREST = {
     "World": re.compile(r"\b(?:election|government|parliament|negotiations|peace|trade|climate|ceasefire|treaty|court)\b", re.I),
     "Technology": re.compile(r"\b(?:linux|security|software|semiconductor|benchmark|patch|regulation|research|forschung)\b", re.I),
 }
+WIKIPEDIA = "https://en.wikipedia.org"
+READING_LABELS = {"history": "Daily history", "evolution": "Evolution and genetics"}
+WIKI_HEADING = re.compile(r"^(={2,6})\s*(.*?)\s*\1$")
+WIKI_END_MATTER = {"see also", "references", "notes", "footnotes", "bibliography", "further reading", "external links"}
 
 
 @lru_cache(maxsize=1)
@@ -46,7 +53,64 @@ def editorial_for(day):
         "fossil": fossils[index % len(fossils)],
         "fossilImage": index % len(fossils) == 0,
         "knowledge": knowledge[(index + index // 4) % len(knowledge)],
+        "readingPools": calendar["readingPools"],
     }
+
+
+def reading_features(day, words):
+    """Fetch complete paragraphs of the daily reads for editions that have room."""
+    pools = editorial_calendar()["readingPools"]
+    index = (day - EPOCH).days
+
+    def fetch_article(subject, titles):
+        title = titles[index % len(titles)]
+        query = urlencode({
+            "action": "query", "titles": title, "redirects": "1", "prop": "extracts|info",
+            "explaintext": "1", "exsectionformat": "wiki", "format": "json", "formatversion": "2",
+        })
+        try:
+            data, _, _ = fetch(WIKIPEDIA + "/w/api.php?" + query, ("en.wikipedia.org",), 1_500_000, "application/json")
+            page = json.loads(data)["query"]["pages"][0]
+            extract = page["extract"]
+        except (OSError, ValueError, KeyError, IndexError):
+            return None
+        url = WIKIPEDIA + (f"/w/index.php?oldid={page['lastrevid']}" if page.get("lastrevid")
+                           else "/wiki/" + quote(page["title"].replace(" ", "_")))
+        blocks = []
+        word_count = 0
+        for line in extract.splitlines():
+            text = line.strip()
+            if not text:
+                continue
+            heading = WIKI_HEADING.fullmatch(text)
+            if heading:
+                title_text = heading[2].strip()
+                if title_text.lower() in WIKI_END_MATTER:
+                    break
+                blocks.append({"type": "h2", "text": title_text})
+            else:
+                blocks.append({"type": "p", "text": text})
+                word_count += len(text.split())
+        return {"category": READING_LABELS[subject], "title": page["title"], "url": url,
+                "blocks": blocks, "words": word_count} if word_count else None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        articles = [article for article in pool.map(lambda item: fetch_article(*item), pools.items()) if article]
+    if not articles:
+        return []
+    budget = words // len(articles)
+    remainder = sum(max(0, budget - article["words"]) for article in articles)
+    for article in articles:
+        selected = []
+        count = 0
+        for block in article["blocks"]:
+            if count >= budget + remainder:
+                break
+            selected.append(block)
+            if block["type"] == "p":
+                count += len(block["text"].split())
+        article["blocks"] = selected
+    return articles
 
 
 def complete_stories(articles, instant, load_story):

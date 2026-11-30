@@ -5,6 +5,11 @@
 \setmainfont{Latin Modern Roman}
 \setsansfont{Latin Modern Sans}
 \setmonofont{Latin Modern Mono}
+\IfFontExistsTF{DejaVu Serif Bold}{
+  \newfontface\brandgreek{DejaVu Serif Bold}
+  \newcommand{\brandeta}{{\brandgreek η}}
+}{\newcommand{\brandeta}{\ensuremath{\eta}}}
+\newcommand{\sevenwordmark}{SEVE\raisebox{\depth}{\resizebox*{!}{\fontcharht\font`N}{\brandeta}}.}
 \definecolor{ink}{HTML}{262521}
 \definecolor{rulegray}{HTML}{A8A49B}
 \color{ink}
@@ -19,13 +24,19 @@
 \widowpenalty=5000
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\footnotesize\sffamily\bfseries SEVEN.}
+\fancyhead[L]{\footnotesize\sffamily\bfseries\sevenwordmark}
+\fancyhead[C]{\footnotesize\sffamily\bfseries\rightmark}
 \fancyhead[R]{\footnotesize\sffamily\issuedate}
 \fancyfoot[C]{\footnotesize\sffamily\thepage}
 \renewcommand{\headrulewidth}{0.25pt}
+\fancypagestyle{front}{
+  \fancyhead[L]{}
+  \fancyhead[R]{}
+}
 
 \newcommand{\category}[1]{{\footnotesize\sffamily\bfseries\MakeUppercase{#1}\par}}
 \newcommand{\sectiontitle}[1]{%
+  \markboth{#1}{#1}%
   {\Huge\bfseries #1\par}
   \vspace{3pt}\hrule\vspace{4pt}}
 \newcommand{\story}[3]{%

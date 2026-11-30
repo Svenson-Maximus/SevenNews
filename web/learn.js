@@ -42,7 +42,11 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     ]},
   ];
   const readings = shelves.flatMap(shelf => shelf.readings);
+  const readingDate = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Zurich", year: "numeric", month: "numeric", day: "numeric",
+  });
   let pending;
+  let dailyRoot;
 
   const searchPage = query => "#learn/search/" + encodeURIComponent(query);
   const articlePage = title => "#learn/article/" + encodeURIComponent(title);
@@ -111,6 +115,88 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     return data.query?.pages || [];
   }
 
+  function articleParameters(title, introduction = false) {
+    return {
+      titles: title, redirects: "1", prop: "extracts|info", inprop: "url",
+      explaintext: "1", exsectionformat: "wiki", ...(introduction ? {exintro: "1"} : {}),
+    };
+  }
+
+  function contributorCredit(page, url) {
+    const revision = page.lastrevid ? wikipedia + "/w/index.php?oldid=" + encodeURIComponent(page.lastrevid) : url;
+    return `Text by ${outside(revision, "Wikipedia contributors")} under ${outside(license, "CC BY-SA 4.0")}.`;
+  }
+
+  async function dailyArticle(title, introduction) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+    try {
+      const [page] = await lookup(articleParameters(title, introduction), controller.signal);
+      if (!page?.extract?.trim()) throw new Error("Wikipedia article text is unavailable.");
+      return page;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function mountDailyArticle(card, title, prefix) {
+    const intro = card.querySelector(".daily-reading-intro");
+    const details = card.querySelector("details");
+    const full = card.querySelector(".daily-reading-full");
+    const heading = card.querySelector("h3");
+    dailyArticle(title, true).then(page => {
+      heading.textContent = page.title;
+      const paragraphs = page.extract.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      intro.innerHTML = `<div class="reader-text">${paragraphs.slice(0, 3).map(text => "<p>" + escapeHTML(text) + "</p>").join("")}</div>
+        <p class="reader-note learn-credit">${contributorCredit(page, page.fullurl || wikiPage(title))} Opening excerpt.</p>`;
+    }).catch(() => { intro.textContent = "The introduction couldn’t load. Open the full article to try again."; });
+    details.addEventListener("toggle", async () => {
+      intro.hidden = details.open && full.dataset.ready === "true";
+      if (!details.open || full.dataset.ready === "true" || full.dataset.loading === "true") return;
+      full.dataset.loading = "true";
+      full.textContent = "Loading article…";
+      try {
+        const page = await dailyArticle(title, false);
+        heading.textContent = page.title;
+        full.innerHTML = article(page, title, prefix, 4);
+        full.dataset.ready = "true";
+        intro.hidden = details.open;
+      } catch {
+        full.innerHTML = '<p class="reader-note" role="status">The article couldn’t load here.</p>'
+          + outside(wikiPage(title), "Open on Wikipedia");
+      } finally {
+        delete full.dataset.loading;
+      }
+    });
+  }
+
+  function renderDaily(pools, instant = new Date()) {
+    const anchor = content.querySelector("#daily-reads");
+    if (!anchor || !pools?.history?.length || !pools?.evolution?.length) return;
+    const parts = Object.fromEntries(readingDate.formatToParts(instant).map(part => [part.type, part.value]));
+    const day = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86_400_000;
+    if (Number(dailyRoot?.dataset.day) === day) {
+      if (anchor !== dailyRoot) anchor.replaceWith(dailyRoot);
+      return;
+    }
+    const topics = [
+      {label: "History", style: "history", titles: pools.history},
+      {label: "Evolution & genetics", style: "science", titles: pools.evolution},
+    ];
+    const picks = topics.map(group => ({...group, title: group.titles[day % group.titles.length]}));
+    anchor.dataset.day = String(day);
+    anchor.setAttribute("aria-labelledby", "daily-reads-title");
+    anchor.innerHTML = `<div class="section-heading"><h2 id="daily-reads-title">Daily reading</h2></div>
+      ${picks.map(({label, style, title}) => `<article class="daily-reading-card topic-${style}">
+        <header><p class="category">${escapeHTML(label)}</p><h3>${escapeHTML(title)}</h3></header>
+        <div class="daily-reading-intro"><p class="reader-note" role="status">Loading introduction…</p></div>
+        <details><summary>Read full article</summary><div class="daily-reading-full"></div></details>
+      </article>`).join("")}`;
+    dailyRoot = anchor;
+    anchor.querySelectorAll(".daily-reading-card").forEach((card, index) =>
+      mountDailyArticle(card, picks[index].title, "daily-section-" + index));
+  }
+
   function results(pages, query) {
     if (!pages.length) return `<p class="empty">No English Wikipedia matches for “${escapeHTML(query)}”.</p>`;
     const rows = pages.sort((a, b) => a.index - b.index).map(page =>
@@ -119,7 +205,7 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
       <p class="reader-note">Excerpts by Wikipedia contributors under ${outside(license, "CC BY-SA 4.0")}.</p>`;
   }
 
-  function readText(text) {
+  function readText(text, prefix, headingFloor) {
     const headings = [];
     const body = text.split(/\r?\n/).map(line => {
       const value = line.trim();
@@ -128,9 +214,10 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
       if (!section) return "<p>" + escapeHTML(value) + "</p>";
       const [, marker, title] = section;
       const level = marker.length;
-      const id = "learn-section-" + headings.length;
+      const id = prefix + "-" + headings.length;
       headings.push({id, title, level});
-      return `<h${level} id="${id}" tabindex="-1">${escapeHTML(title)}</h${level}>`;
+      const tag = "h" + Math.min(6, level + headingFloor - 2);
+      return `<${tag} id="${id}" tabindex="-1">${escapeHTML(title)}</${tag}>`;
     }).join("");
     const sections = headings.filter(section => section.level === 2);
     const contents = sections.length ? `<details class="learn-contents"><summary>On this page</summary><ul>
@@ -139,18 +226,17 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     return contents + '<div class="reader-text learn-text">' + body + "</div>";
   }
 
-  function article(page, title) {
+  function article(page, title, prefix = "learn-section", headingFloor = 2) {
     const url = page?.fullurl || wikiPage(title);
     const excerpt = page?.extract?.trim();
     const original = outside(url, "Open on Wikipedia", "button secondary");
     if (!excerpt) return `<p class="empty">Wikipedia has no readable text extract for this title.</p>${original}`;
-    const revision = page.lastrevid ? wikipedia + "/w/index.php?oldid=" + encodeURIComponent(page.lastrevid) : url;
     return `<div class="reader-actions">
       <button class="button primary" type="button" data-learn-recall data-title="${escapeHTML(page.title)}"
         data-url="${escapeHTML(url)}">Practice recall</button>${original}</div>
-      <p class="reader-note learn-credit">Text by ${outside(revision, "Wikipedia contributors")} under ${outside(license, "CC BY-SA 4.0")}.
+      <p class="reader-note learn-credit">${contributorCredit(page, url)}
         Read the original for citations, illustrations, and tables.</p>
-      ${readText(excerpt)}`;
+      ${readText(excerpt, prefix, headingFloor)}`;
   }
 
   async function load(page, value, mounted, controller) {
@@ -159,7 +245,7 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     const parameters = searching
       ? {generator: "search", gsrsearch: value, gsrnamespace: "0", gsrlimit: "12",
         prop: "extracts", exintro: "1", explaintext: "1", exchars: "230", exlimit: "12"}
-      : {titles: value, redirects: "1", prop: "extracts|info", inprop: "url", explaintext: "1", exsectionformat: "wiki"};
+      : articleParameters(value);
     const timeout = setTimeout(() => controller.abort(), 12_000);
     try {
       const pages = await lookup(parameters, controller.signal);
@@ -228,5 +314,5 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     } else recall.fromArticle({title, url});
   });
 
-  return {render};
+  return {render, renderDaily};
 }

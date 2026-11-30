@@ -3,6 +3,7 @@ import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from newspaper_content import complete_stories, editorial_for
 from newspaper_pdf import compile_pdf, document, tex
@@ -33,6 +34,8 @@ class NewspaperTest(unittest.TestCase):
         self.assertIn(tex(wisdom["work"]), sheet)
         self.assertIn(r"\begin{multicols}{3}", sheet)
         self.assertIn(r"\documentclass[10pt,a4paper]{article}", sheet)
+        self.assertIn(r"\markboth{Front page}{Front page}", sheet)
+        self.assertIn(r"\fancyhead[C]{\footnotesize\sffamily\bfseries\rightmark}", sheet)
         self.assertIn(body[-1]["text"], sheet)
         self.assertNotIn("A partial report", sheet)
         self.assertNotIn("A restricted report", sheet)
@@ -64,6 +67,34 @@ class NewspaperTest(unittest.TestCase):
             "license": "https://creativecommons.org/licenses/by/4.0/",
             "abstract": ["This is the abstract."], "conclusion": ["This is the authors' conclusion."],
         }
-        pdf = compile_pdf(date(2026, 11, 28), {}, paper)
+        with patch("newspaper_pdf.reading_features", return_value=[]):
+            pdf = compile_pdf(date(2026, 11, 28), {}, paper)
         self.assertTrue(pdf.startswith(b"%PDF-"))
         self.assertTrue(pdf.rstrip().endswith(b"%%EOF"))
+
+    def test_short_issue_adds_the_daily_reading(self):
+        readings = [{"category": "Daily history", "title": "The printing press",
+                     "url": "https://en.wikipedia.org/wiki/Printing_press",
+                     "blocks": [{"type": "p", "text": "The feature carries its opening paragraph."}]}]
+        with (patch("newspaper_pdf.shutil.which", return_value="xelatex"),
+              patch("newspaper_pdf.reading_features", return_value=readings) as fetch,
+              patch("newspaper_pdf.typeset", side_effect=[(b"short", 3), (b"expanded", 8)]) as render):
+            self.assertEqual(compile_pdf(self.instant.date(), {}, None), b"expanded")
+            fetch.assert_called_once()
+            expanded = render.call_args.args[2]
+            self.assertIn("The feature carries its opening paragraph.", expanded)
+            self.assertIn("CC BY-SA 4.0", expanded)
+
+    def test_long_issue_drops_the_optional_story_as_a_whole(self):
+        primary = {
+            "category": "World", "date": self.instant.isoformat(), "title": "Lead world story",
+            "source": "Test Press", "url": "https://example.org/lead",
+            "blocks": [{"type": "p", "text": "The last line of the complete lead story."}],
+        }
+        optional = {**primary, "title": "Optional second story", "url": "https://example.org/extra"}
+        with (patch("newspaper_pdf.shutil.which", return_value="xelatex"),
+              patch("newspaper_pdf.typeset", side_effect=[(b"long", 14), (b"fits", 11)]) as render):
+            self.assertEqual(compile_pdf(self.instant.date(), {"World": [primary, optional]}, None), b"fits")
+            revised = render.call_args.args[2]
+            self.assertIn("The last line of the complete lead story.", revised)
+            self.assertNotIn("Optional second story", revised)

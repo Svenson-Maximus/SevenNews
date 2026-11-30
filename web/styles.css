@@ -142,6 +142,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   text-align: center;
 }
 .brand-mark { display: block; width: clamp(2.45rem, 5.7vw, 3.5rem); height: auto; }
+.brand-eta { position: relative; bottom: .18em; }
 :root[data-theme="dark"] .brand-mark { filter: invert(.94); }
 .header-actions { display: flex; justify-self: end; align-items: center; gap: .35rem; }
 .quiet {
@@ -372,6 +373,13 @@ select { appearance: none; padding-right: 2.1rem; background-image: linear-gradi
 .learn-contents ul { list-style: none; margin: .35rem 0 0; padding: 0; }
 .learn-contents button { text-align: start; }
 .learn-text [id] { scroll-margin-top: 1rem; }
+#daily-reads { margin-top: 2rem; }
+.daily-reading-card { max-width: 46rem; padding-block: 1rem 1.25rem; overflow-wrap: anywhere; }
+.daily-reading-card + .daily-reading-card { border-top: 1px solid var(--line); }
+.daily-reading-card h3 { font-size: clamp(1.55rem, 3vw, 2rem); line-height: 1.15; margin-block: .2rem .75rem; }
+.daily-reading-card > details > summary { color: var(--brand); cursor: pointer; font-weight: 600; }
+.daily-reading-full { margin-top: .75rem; }
+.daily-reading-full .learn-text :is(h4, h5, h6) { font-family: var(--serif); margin-block: 1.1rem .45rem; }
 .geo-page { max-width: 52rem; margin-inline: auto; }
 .geo-page .eyebrow, .geo-question h2 { color: var(--topic); }
 .geo-question h2 { font-size: clamp(1.85rem, 4vw, 2.8rem); line-height: 1.12; }
