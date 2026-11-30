@@ -1,0 +1,40 @@
+name: Publish SevenNews
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Verify reader features
+        run: python -m unittest discover -s tests
+      - name: Collect feeds and build public edition
+        run: python build_pages.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - name: Publish on GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
