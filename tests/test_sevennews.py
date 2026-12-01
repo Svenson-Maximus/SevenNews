@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from build_pages import public_edition
-from feeds import allowed_url
+from feeds import allowed_url, parse_feed
 from sevennews import RequestHandler, SevenNews, ThreadingHTTPServer, build_briefing, configured_origin
 
 
@@ -264,6 +264,17 @@ class DailyBriefingTest(unittest.TestCase):
         self.assertTrue(published["directSource"])
         self.assertNotIn("feed_blocks", published)
         self.assertEqual(other["summary"], "")
+
+    def test_science_daily_feed_body_is_not_a_summary(self):
+        source = {"id": "science-daily", "name": "ScienceDaily", "category": "Science", "language": "en",
+                  "hosts": ["sciencedaily.com"], "url": "https://www.sciencedaily.com/rss/top/science.xml"}
+        rss = b'''<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item>
+          <title>A new fossil study</title><link>https://www.sciencedaily.com/releases/2026/12/example.htm</link>
+          <content:encoded><![CDATA[<p>This is the story body rather than a supplied summary.</p>]]></content:encoded>
+        </item></channel></rss>'''
+        article, = parse_feed(rss, source)
+        self.assertEqual(article["summary"], "")
+        self.assertEqual(article["feed_blocks"], [])
 
 
 if __name__ == "__main__":

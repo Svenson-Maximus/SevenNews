@@ -260,6 +260,7 @@ def parse_feed(data, source):
     root_name = root.tag.rsplit("}", 1)[-1].lower()
     if root_name not in ("rss", "feed", "rdf"):
         raise ValueError("The source did not return an RSS or Atom feed.")
+    science_daily = source["id"] in SCIENCE_DAILY_SOURCES
     articles = []
     for entry in (node for node in root.iter() if node.tag.rsplit("}", 1)[-1] in ("item", "entry")):
         if len(articles) >= 42:
@@ -277,15 +278,17 @@ def parse_feed(data, source):
                   or any("heise+" in tag.casefold() for tag in tags)
                   or bool(ACCESS_MARKER.search(raw_body)))
         preview = field(entry, "summary", "description")
-        description = plain(preview or ("" if locked else raw_body))
+        use_feed_body = not locked and not science_daily
+        description = plain(preview or (raw_body if use_feed_body else ""))
         parser = ArticleHTML()
-        if raw_body and not locked:
+        if raw_body and use_feed_body:
             parser.feed(raw_body)
         article = {
             "id": article_id(url), "title": title, "url": url, "source_id": source["id"],
             "source": source["name"], "category": source["category"], "kind": source.get("kind", "Article"),
             "language": source["language"], "date": publication_date(field(entry, "published", "pubDate", "updated", "date")),
-            "summary": description[:900], "tags": list(dict.fromkeys(filter(None, tags)))[:18],
+            "summary": description if science_daily else description[:900],
+            "tags": list(dict.fromkeys(filter(None, tags)))[:18],
             "locked": locked, "feed_blocks": parser.result(),
         }
         if source["id"] == "arxiv":
