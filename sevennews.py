@@ -121,7 +121,10 @@ def related_stories(article, candidates):
 
 def article_card(article):
     fields = ("id", "title", "source", "category", "date", "summary", "tags", "kind", "starter", "vote")
-    return {field: article[field] for field in fields if field in article}
+    card = {field: article[field] for field in fields if field in article}
+    if article.get("source_id") == "arxiv":
+        card["summary"] = feeds.arxiv_abstract(card["summary"])
+    return card
 
 
 def briefing_section(story):
@@ -402,19 +405,22 @@ class SevenNews:
             reading = {"mode": "paper" if article.get("pdf") else "briefing", "blocks": [
                 {"type": "p", "text": line} for line in article["details"]
             ]}
-        elif row:
-            reading = json.loads(row["payload"])
+        elif row and not feeds.feed_preview((cached := json.loads(row["payload"]))["blocks"]):
+            reading = cached
         else:
             hosts = SOURCES[article["source_id"]]["hosts"]
             reading = feeds.article_body(article, hosts, self.email)
             if not personal_download and reading["mode"] in ("full", "paper"):
                 with self.connect() as db:
                     db.execute("INSERT OR REPLACE INTO reading VALUES (?, ?)", (article_id, json.dumps(reading)))
-        has_pdf = bool(reading.get("pdf") or article.get("pdf"))
+        pdf_source = reading.get("pdf") or article.get("pdf", "")
+        card = article_card(article)
         return {
-            **article_card(article), "url": article["url"], "mode": reading["mode"], "blocks": reading["blocks"],
+            **card, "url": article["url"], "mode": reading["mode"], "blocks": reading["blocks"],
+            "summary": reading.get("summary") or card.get("summary", ""),
             "reason": reading.get("reason", ""), "doi": reading.get("doi", ""),
-            "pdf": "/api/pdf/" + article_id if has_pdf else "",
+            "pdf": "/api/pdf/" + article_id if pdf_source else "", "pdfSource": pdf_source,
+            "author": reading.get("author", ""), "license": reading.get("license", ""),
             "coverage": article.get("coverage", []), "related": [article_card(item) for item in related],
         }
 

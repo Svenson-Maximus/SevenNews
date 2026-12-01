@@ -38,9 +38,11 @@ ACCESS_MARKER = re.compile(r'"isAccessibleForFree"\s*:\s*(?:false|"false")', re.
 MAIN_MARKER = re.compile(r"article[-_ ]?(?:body|content)|story[-_ ]?(?:body|content)|post[-_ ]?content", re.I)
 PRINT_BODY = re.compile(r"(?:^|\s)(?:article-main|article__body|story_text|postBody|entry-content|snm-text)(?:$|\s)", re.I)
 PRINT_IGNORE = re.compile(r"(?:^|[\s_-])(?:article-main__more|support|explore|sharing|sharebar|tags|tag-list|"
-                          r"carousel|slideshow|gallery|socialshare|article-footer)(?:$|[\s_-])", re.I)
+                          r"carousel|slideshow|gallery|socialshare|article-footer|article-citation|article-licence|"
+                          r"article-past-versions|article-block__recirc)(?:$|[\s_-])", re.I)
 PRINT_CLUTTER = re.compile(r"^(?:per e-mail teilen|link kopieren|copied to clipboard|share this article|"
                            r"after newsletter promotion|live blog live updates|published \d+ \w+ ago)\b", re.I)
+FEED_CONTINUATION = re.compile(r"^(?:read|continue reading) (?:the )?full (?:article|story)[.…]*$", re.I)
 VOID = frozenset("area base br col embed hr img input link meta param source track wbr".split())
 SKIP = frozenset("aside button footer form header iframe nav noscript script style svg template".split())
 BLOCK = {"p": "p", "h2": "h2", "h3": "h3", "li": "bullet", "pre": "code", "blockquote": "quote"}
@@ -114,6 +116,7 @@ class ArticleHTML(HTMLParser):
         self.open_blocks = []
         self.blocks = []
         self.metadata = {}
+        self.authors = []
         self.printable = printable
 
     def handle_starttag(self, tag, attributes):
@@ -121,7 +124,10 @@ class ArticleHTML(HTMLParser):
         if tag == "meta":
             key = attrs.get("name") or attrs.get("property")
             if key and attrs.get("content"):
-                self.metadata.setdefault(key.lower(), attrs["content"].strip())
+                value = attrs["content"].strip()
+                self.metadata.setdefault(key.lower(), value)
+                if key.lower() == "citation_author" and value and value not in self.authors:
+                    self.authors.append(value)
         if tag == "br":
             self.handle_data("\n")
         if tag in VOID:
@@ -213,6 +219,22 @@ def plain(value):
     return tidy("".join(parser.parts))
 
 
+def arxiv_abstract(text):
+    return re.sub(r"^arXiv:\S+\s+Announce Type:.*?\bAbstract:\s*", "", text, count=1)
+
+
+def arxiv_pdf(url):
+    address = urlsplit(url)
+    if address.hostname not in ("arxiv.org", "www.arxiv.org"):
+        return ""
+    paper = re.fullmatch(r"/abs/((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?)", address.path)
+    return "https://arxiv.org/pdf/" + paper[1] if paper else ""
+
+
+def feed_preview(blocks):
+    return any(FEED_CONTINUATION.fullmatch(block["text"]) for block in blocks[-3:])
+
+
 def field(node, *names):
     for name in names:
         for child in node:
@@ -261,6 +283,7 @@ def parse_feed(data, source):
     if root_name not in ("rss", "feed", "rdf"):
         raise ValueError("The source did not return an RSS or Atom feed.")
     science_daily = source["id"] in SCIENCE_DAILY_SOURCES
+    arxiv = source["id"] == "arxiv"
     articles = []
     for entry in (node for node in root.iter() if node.tag.rsplit("}", 1)[-1] in ("item", "entry")):
         if len(articles) >= 42:
@@ -287,14 +310,14 @@ def parse_feed(data, source):
             "id": article_id(url), "title": title, "url": url, "source_id": source["id"],
             "source": source["name"], "category": source["category"], "kind": source.get("kind", "Article"),
             "language": source["language"], "date": publication_date(field(entry, "published", "pubDate", "updated", "date")),
-            "summary": description if science_daily else description[:900],
+            "summary": description if science_daily or arxiv else description[:900],
             "tags": list(dict.fromkeys(filter(None, tags)))[:18],
             "locked": locked, "feed_blocks": parser.result(),
         }
-        if source["id"] == "arxiv":
-            paper = re.fullmatch(r"/abs/([\w./-]+)", urlsplit(url).path)
-            if paper:
-                article["pdf"] = "https://arxiv.org/pdf/" + paper[1]
+        if arxiv:
+            article["summary"] = arxiv_abstract(description)
+            if pdf := arxiv_pdf(url):
+                article["pdf"] = pdf
         articles.append(article)
     return articles
 
@@ -327,8 +350,9 @@ def article_body(article, hosts, unpaywall_email, *, printable=False):
         return {"mode": "paper", "blocks": [], "pdf": article["pdf"]}
     if article.get("locked"):
         return {"mode": "restricted", "blocks": []}
-    if article.get("feed_blocks") and not printable and not science_daily:
-        return {"mode": "full", "blocks": article["feed_blocks"]}
+    feed_blocks = article.get("feed_blocks") or []
+    if feed_blocks and not printable and not science_daily and not feed_preview(feed_blocks):
+        return {"mode": "full", "blocks": feed_blocks}
     try:
         data, content_type, charset = fetch(article["url"], hosts, MAX_ARTICLE, "text/html")
     except HTTPError as error:
@@ -342,12 +366,23 @@ def article_body(article, hosts, unpaywall_email, *, printable=False):
         page = data.decode(charset or "utf-8", errors="replace")
     except LookupError:
         page = data.decode("utf-8", errors="replace")
-    strict = printable or science_daily
+    strict = printable or science_daily or article.get("source_id") == "national-museum"
     parser = ArticleHTML(printable=strict)
     parser.feed(page)
     locked = bool(ACCESS_MARKER.search(page))
     if paper:
         doi = parser.metadata.get("citation_doi", "")
+        if not locked and article.get("source_id") == "fossil-record":
+            address = urlsplit(article["url"])
+            pdf = clean_url(parser.metadata.get("citation_pdf_url", ""))
+            license_url = parser.metadata.get("dc.rights", "").removeprefix("http://").removeprefix("https://")
+            if (address.hostname == "fr.pensoft.net" and re.fullmatch(r"/article/\d+/", address.path)
+                    and pdf == "https://fr.pensoft.net" + address.path + "download/pdf/"
+                    and license_url.rstrip("/") == "creativecommons.org/licenses/by/4.0"):
+                return {"mode": "paper", "blocks": [], "pdf": pdf, "doi": doi,
+                        "summary": plain(parser.metadata.get("citation_abstract", "")),
+                        "author": parser.metadata.get("author", ""),
+                        "license": "https://creativecommons.org/licenses/by/4.0/"}
         pdf = find_open_pdf(doi, unpaywall_email)
         if pdf:
             return {"mode": "paper", "blocks": [], "pdf": pdf, "doi": doi}
@@ -374,8 +409,8 @@ def article_body(article, hosts, unpaywall_email, *, printable=False):
         if not blocks:
             return {"mode": "preview", "blocks": []}
         reading = {"mode": "full", "blocks": blocks}
-        if printable and parser.metadata.get("author"):
-            reading["author"] = parser.metadata["author"]
+        if printable:
+            reading["author"] = parser.metadata.get("author") or ", ".join(parser.authors)
         if printable and article["category"] == "Paleontology":
             image = clean_url(parser.metadata.get("og:image", ""))
             if allowed_url(image, FOSSIL_IMAGE_HOSTS):

@@ -56,7 +56,7 @@ python build_pages.py
 python -m http.server 8081 --bind 127.0.0.1 --directory dist
 ```
 
-Open [localhost:8081](http://localhost:8081/). Topics, saved articles, ratings, and the library link are stored in each browser. The public edition publishes headlines and links, [permitted Heise feed excerpts](https://www.heise.de/news-extern/news.html), and [ScienceDaily feed summaries](https://www.sciencedaily.com/terms.htm) with direct publisher links. The public PDF contains original features and openly licensed text. The private reader prepares a personal PDF with complete accessible publisher articles.
+Open [localhost:8081](http://localhost:8081/). Topics, saved articles, ratings, and the library link are stored in each browser. Select an arXiv headline for the full abstract and **Read the PDF** to load the paper from arXiv inside SEVEN. The public reader also includes credited [Our World in Data articles](https://ourworldindata.org/faqs#can-i-republish-your-articles-and-other-writing) and selected CC BY Fossil Record papers. It publishes [permitted Heise feed excerpts](https://www.heise.de/news-extern/news.html), [ScienceDaily feed summaries](https://www.sciencedaily.com/terms.htm), and publisher links for other sources. The public newspaper contains original features and openly licensed text. The private reader prepares a personal newspaper with complete accessible publisher articles.
 
 ## Read on your phone
 

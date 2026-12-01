@@ -101,6 +101,7 @@ function bookmark(story, text = false) {
 function card(story, featured = false) {
   const original = window.sevenNewsPages && safeLink(story.url);
   const direct = original && story.directSource;
+  const readable = story.pdf || story.blocks?.length;
   const title = escapeHTML(story.title);
   const storyLink = direct
     ? '<a class="story-title" href="' + original + '">' + title + '</a>'
@@ -113,8 +114,9 @@ function card(story, featured = false) {
     + '<p class="story-meta">' + meta(story)
     + (original && !direct && !featured ? ' <span aria-hidden="true">·</span> <a href="' + original
       + '" target="_blank" rel="noopener noreferrer">Source</a>' : "") + "</p>"
-    + (featured && !direct ? (original ? '<a class="button primary" href="' + original + '" target="_blank" rel="noopener noreferrer">Read at source</a>'
-      : '<button type="button" class="button primary" data-action="read" data-id="' + story.id + '">Read story</button>') : "")
+    + (featured && !direct ? (original && !readable ? '<a class="button primary" href="' + original + '" target="_blank" rel="noopener noreferrer">Read at source</a>'
+      : '<button type="button" class="button primary" data-action="read" data-id="' + story.id + '">'
+        + (story.pdf ? "Read paper" : "Read story") + '</button>') : "")
     + "</article>";
 }
 
@@ -347,6 +349,12 @@ async function sync({preserveForm = false} = {}) {
 
 function renderReader(story) {
   const sourceURL = safeLink(story.url);
+  const pdfSource = safeLink(story.pdfSource);
+  const license = safeLink(story.license);
+  const byline = story.author && (story.source === "Our World in Data" && sourceURL && license
+    ? '<a href="' + sourceURL + '" target="_blank" rel="noopener noreferrer">Originally published</a> by '
+      + escapeHTML(story.author) + ' at Our World in Data. Republished here under a <a href="' + license + '">Creative Commons license</a>.'
+    : 'By ' + escapeHTML(story.author) + (license ? ' · <a href="' + license + '">CC BY 4.0</a>' : ""));
   const current = state.overview.articles.find(item => item.id === story.id) || story;
   const blocks = story.blocks.map(block => {
     const tag = {p: "p", h2: "h2", h3: "h3", code: "pre", bullet: "p", quote: "blockquote"}[block.type] || "p";
@@ -371,14 +379,18 @@ function renderReader(story) {
   readerContent.innerHTML = '<div class="reader-category topic-' + escapeHTML(story.category.toLowerCase()) + '"><span class="category">'
     + escapeHTML(storyLabel(story)) + "</span>" + (modes[story.mode] ? '<span class="label">' + modes[story.mode] + "</span>" : "")
     + '</div><h1 id="reader-title">' + escapeHTML(story.title) + '</h1><p class="story-meta">' + meta(story) + "</p>"
+    + (byline ? '<p class="reader-note">' + byline + '</p>' : "")
     + '<div class="reader-actions">' + bookmark(current, true)
     + '<button type="button" class="button secondary" data-action="rate" data-rating="1" aria-pressed="' + (current.rating === 1)
     + '">More like this</button><button type="button" class="button secondary" data-action="rate" data-rating="-1" aria-pressed="'
     + (current.rating === -1) + '">Less like this</button>'
     + '<button type="button" class="button secondary" data-action="recall-article">Practice recall</button></div>'
-    + '<div class="reader-text">' + (story.summary && story.mode !== "full" ? "<p class='reader-lede'>" + escapeHTML(story.summary) + "</p>" : "")
+    + '<div class="reader-text">' + (story.summary && story.mode !== "full"
+      ? (story.mode === "paper" || pdfSource ? "<h2>Abstract</h2>" : "") + "<p class='reader-lede'>" + escapeHTML(story.summary) + "</p>" : "")
     + blocks + (story.reason ? '<p class="reader-note">' + escapeHTML(story.reason) + "</p>" : "") + "</div>"
-    + (story.pdf ? '<div class="paper-box"><button type="button" class="button primary" data-action="show-pdf">Read the PDF</button>'
+    + (story.pdf || pdfSource ? '<div class="paper-box"><div class="reader-actions">'
+      + (story.pdf ? '<button type="button" class="button primary" data-action="show-pdf">Read the PDF</button>' : "")
+      + (pdfSource ? ' <a class="button secondary" href="' + pdfSource + '" target="_blank" rel="noopener noreferrer">Open PDF at source</a>' : "") + '</div>'
       + '<p class="reader-note" id="paper-status" role="status"></p></div>' : "")
     + (libraryURL ? '<p><a class="button secondary" href="' + libraryURL + '" target="_blank" rel="noopener noreferrer">Open university library</a></p>'
       + '<p class="reader-note">Search the library for the title or DOI.</p>'
@@ -526,11 +538,13 @@ document.addEventListener("click", async event => {
     }
     if (action === "show-pdf" && state.article?.pdf) {
       const story = state.article;
-      document.querySelector("#paper-status").textContent = "";
+      button.closest(".paper-box").querySelector("#paper-status").textContent = "";
       button.disabled = true;
       button.textContent = "Loading PDF";
       const response = await fetch(story.pdf);
-      if (!response.ok) throw new Error("The PDF could not be loaded from the source.");
+      if (!response.ok || !response.headers.get("Content-Type")?.toLowerCase().startsWith("application/pdf")) {
+        throw new Error("The PDF could not be loaded from the source.");
+      }
       const blob = URL.createObjectURL(await response.blob());
       if (state.article !== story || !reader.open) {
         URL.revokeObjectURL(blob);
@@ -545,14 +559,16 @@ document.addEventListener("click", async event => {
       frame.className = "paper-frame";
       frame.title = story.title;
       frame.src = blob;
-      button.replaceWith(link, frame);
+      const box = button.closest(".paper-box");
+      button.replaceWith(link);
+      box.append(frame);
       state.pdf = blob;
     }
   } catch (error) {
     if (action === "show-pdf") {
       button.disabled = false;
       button.textContent = "Read the PDF";
-      const status = document.querySelector("#paper-status");
+      const status = button.closest(".paper-box")?.querySelector("#paper-status");
       if (status) status.textContent = error.message;
       return;
     }

@@ -167,8 +167,10 @@
     if (url.startsWith("/api/article/")) {
       const story = stories.get(url.slice("/api/article/".length));
       if (!story) throw new Error("This story is no longer in the published edition.");
-      const mode = story.locked ? "restricted" : story.summary ? "preview" : "link";
-      return {...story, mode, blocks: [], coverage: [], related: related(story, stories.values())};
+      const mode = story.locked ? "restricted" : story.pdf ? "paper" : story.blocks?.length ? "full"
+        : story.summary ? "preview" : "link";
+      return {...story, mode, blocks: story.blocks || [], pdfSource: story.pdfSource || story.pdf,
+        coverage: [], related: related(story, stories.values())};
     }
     if (url === "/api/refresh") return {accepted: true};
     if (url === "/api/topics") topicAction(prefs, input);

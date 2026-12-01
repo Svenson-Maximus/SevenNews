@@ -9,8 +9,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from build_pages import public_edition
-from feeds import allowed_url, parse_feed
+from build_pages import add_public_readings, public_edition
+from feeds import allowed_url, article_body, parse_feed
 from sevennews import RequestHandler, SevenNews, ThreadingHTTPServer, build_briefing, configured_origin
 
 
@@ -275,6 +275,60 @@ class DailyBriefingTest(unittest.TestCase):
         article, = parse_feed(rss, source)
         self.assertEqual(article["summary"], "")
         self.assertEqual(article["feed_blocks"], [])
+
+    def test_public_arxiv_reading_uses_the_official_pdf_and_entire_abstract(self):
+        source = {"id": "arxiv", "name": "arXiv", "category": "Technology", "language": "en",
+                  "hosts": ["arxiv.org"], "url": "https://rss.arxiv.org/rss/cs.AI", "kind": "Preprint"}
+        abstract = "A description of the paper's methods and results. " * 22 + "End of the abstract."
+        rss = f'''<rss><channel><item><title>A new paper</title>
+          <link>https://arxiv.org/abs/2612.00001v2</link><pubDate>{self.instant.isoformat()}</pubDate>
+          <description>arXiv:2612.00001v2 Announce Type: new Abstract: {escape(abstract)}</description>
+        </item></channel></rss>'''.encode()
+        article, = parse_feed(rss, source)
+        with patch("build_pages.research_for", return_value={}):
+            story, = public_edition([(source, [article], "")], self.instant)["articles"]
+        self.assertEqual(story["summary"], abstract)
+        self.assertEqual(story["pdf"], "https://arxiv.org/pdf/2612.00001v2")
+
+    def test_public_fossil_pdf_requires_the_publishers_open_license(self):
+        source = {"id": "fossil-record", "name": "Fossil Record", "category": "Paleontology", "language": "en"}
+        article = {**self.story(1, "Paleontology"), "id": "a" * 24, "source_id": source["id"], "source": source["name"],
+                   "url": "https://fr.pensoft.net/article/123/", "kind": "Journal article",
+                   "locked": False, "summary": "", "tags": []}
+        results = [(source, [article], "")]
+        publisher_pdf = article["url"] + "download/pdf/"
+        page = (f'<meta name="citation_pdf_url" content="{publisher_pdf}">'
+                '<meta name="citation_abstract" content="A new fossil.">'
+                '<meta name="author" content="A. Researcher">')
+        pdf = b"%PDF-1.6 test"
+        for license_url, expected in (("http://creativecommons.org/licenses/by/4.0/", True),
+                                      ("https://example.com/rights", False)):
+            html = f'{page}<meta name="dc.rights" content="{license_url}">'.encode()
+            with patch("build_pages.research_for", return_value={}), \
+                    patch("feeds.fetch", return_value=(html, "text/html", "utf-8")), \
+                    patch("build_pages.fetch", return_value=(pdf, "application/pdf", None)) as download:
+                edition = public_edition(results, self.instant)
+                _, papers = add_public_readings(results, edition, self.instant)
+            story, = edition["articles"]
+            if expected:
+                self.assertEqual(story["summary"], "A new fossil.")
+                self.assertEqual(story["pdfSource"], publisher_pdf)
+                self.assertEqual(papers[story["pdf"]], pdf)
+            else:
+                self.assertNotIn("pdf", story)
+                self.assertEqual(papers, {})
+                download.assert_not_called()
+
+    def test_rss_continuation_fetches_the_full_article(self):
+        article = {"kind": "Article", "url": "https://arstechnica.com/example/",
+                   "feed_blocks": [{"type": "p", "text": "Short RSS excerpt."},
+                                   {"type": "p", "text": "Read full article"}]}
+        body = "The publisher article includes a complete account. " * 18
+        page = f"<article><p>{body}</p><p>The last paragraph belongs to the article.</p></article>".encode()
+        with patch("feeds.fetch", return_value=(page, "text/html", "utf-8")):
+            reading = article_body(article, ("arstechnica.com",), "")
+        self.assertEqual(reading["mode"], "full")
+        self.assertEqual(reading["blocks"][-1]["text"], "The last paragraph belongs to the article.")
 
 
 if __name__ == "__main__":
