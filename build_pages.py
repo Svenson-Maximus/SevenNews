@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from feeds import article_body
+from feeds import SCIENCE_DAILY_SOURCES, article_body
 from sevennews import DEFAULT_TOPICS, ROOT, collect_feeds
 from newspaper_content import complete_stories, edition_day, editorial_for
 from newspaper_pdf import compile_pdf
@@ -39,7 +39,13 @@ def public_edition(results, instant):
             if not entry["date"] or datetime.fromisoformat(entry["date"]) < cutoff:
                 continue
             story = {key: entry[key] for key in PUBLIC_FIELDS}
-            story["summary"] = entry["summary"] if source["id"] in EXCERPT_SOURCES else ""
+            science_daily = source["id"] in SCIENCE_DAILY_SOURCES
+            permitted_summary = source["id"] in EXCERPT_SOURCES or (
+                science_daily and urlsplit(story["url"]).path.startswith("/releases/")
+            )
+            story["summary"] = entry["summary"] if permitted_summary else ""
+            if science_daily:
+                story.update(directSource=True, sourceCredit="Science Daily")
             articles[entry["id"]] = story
     if not articles:
         raise ValueError("No recent stories were collected. The previous published edition should stay live.")

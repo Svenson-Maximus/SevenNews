@@ -40,6 +40,7 @@ The direct Python launch stores your data in `.data/`. To move to a different po
 - **Feed sources** lists refresh results. The app checks feeds at startup and every 30 minutes. **Refresh** requests an immediate check. The reader shows a labeled starter edition before it gets live feed items.
 - **Compare coverage** shows other reporting when headline matching finds it. The starter Swiss vote also includes official results and documented party positions.
 - When the reader can access the text, it opens the full story in-app. If a publisher returns a preview, requires a subscription, or prevents extraction, the reader labels the available content. Public arXiv PDFs open in the reader. An optional `SEVENNEWS_UNPAYWALL_EMAIL` enables open-access PDF lookups by DOI on supported sites.
+- In the private reader, selecting a ScienceDaily headline fetches the article body for personal reading. The article text is fetched on demand.
 - Save your library’s access page under **Feed sources → University access**. Open the library from a restricted story and sign in on the university’s site. The public edition saves the link in your browser, and the private reader stores it in its local settings. Your university manages the sign-in session.
 
 The source list is in `sources.json`. The app uses Python's standard library and SQLite, with a browser interface written in HTML, CSS, and JavaScript.
@@ -55,7 +56,7 @@ python build_pages.py
 python -m http.server 8081 --bind 127.0.0.1 --directory dist
 ```
 
-Open [localhost:8081](http://localhost:8081/). Topics, saved articles, ratings, and the library link are stored in each browser. The public edition publishes headlines, links, and [permitted Heise feed excerpts](https://www.heise.de/news-extern/news.html). The public PDF contains original features and openly licensed text. The private reader prepares a personal PDF with complete accessible publisher articles.
+Open [localhost:8081](http://localhost:8081/). Topics, saved articles, ratings, and the library link are stored in each browser. The public edition publishes headlines and links, [permitted Heise feed excerpts](https://www.heise.de/news-extern/news.html), and [ScienceDaily feed summaries](https://www.sciencedaily.com/terms.htm) with direct publisher links. The public PDF contains original features and openly licensed text. The private reader prepares a personal PDF with complete accessible publisher articles.
 
 ## Read on your phone
 

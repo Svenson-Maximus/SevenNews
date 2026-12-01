@@ -217,8 +217,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   text-align: left;
 }
 .story-title:hover { color: var(--topic, var(--brand)); text-decoration: underline; text-decoration-thickness: .055em; text-underline-offset: .15em; }
+a.story-title { text-decoration: none; }
+a.story-title:hover, a.story-title:focus-visible { text-decoration: underline; }
 .story-description { margin-top: .7rem; color: var(--muted); font-size: 1rem; overflow-wrap: anywhere; }
 .story .story-description { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.story .story-summary { display: block; }
 .story-meta { color: var(--muted); margin-top: .85rem; font-size: .82rem; }
 .story-meta span { display: inline-block; margin-inline: .13rem; }
 .story-featured .button { margin-top: 1.25rem; }

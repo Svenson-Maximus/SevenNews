@@ -109,6 +109,42 @@ class SevenNewsTest(unittest.TestCase):
         self.assertEqual(respective_story["summary"], "")
         self.assertFalse(allowed_url("https://www.heise.de.attacker.example/news", ("heise.de",)))
 
+    def test_science_daily_reads_only_story_body_on_demand(self):
+        release = "https://www.sciencedaily.com/releases/2026/12/example.htm"
+        feed = (
+            '<rss><channel><item><title>A new fossil study</title>'
+            f'<link>{release}</link><description>Summary from the feed.</description></item></channel></rss>'
+        ).encode()
+        paragraph = ("The researchers compared fossil evidence from several sites and examined how the findings "
+                     "fit established observations about species in the same period. " * 7).strip()
+        body = (
+            '<article><div id="story_text"><p>' + paragraph + '</p>'
+            '<p>The final paragraph belongs inside the story.</p></div>'
+            '<p>RECOMMENDATION_SENTINEL is outside the story text.</p></article>'
+        ).encode()
+        downloads = []
+
+        def fetch(url, *args):
+            if url == release:
+                downloads.append(url)
+                return body, "text/html", "utf-8"
+            if url == "https://www.sciencedaily.com/rss/top/science.xml":
+                return feed, "application/rss+xml", "utf-8"
+            return b"<rss><channel></channel></rss>", "application/rss+xml", "utf-8"
+
+        with patch("feeds.fetch", side_effect=fetch):
+            self.assertTrue(self.app.refresh_lock.acquire(blocking=False))
+            self.app.refresh()
+            selected = next(story for story in self.api("/api/overview")["articles"] if story["title"] == "A new fossil study")
+            endpoint = "/api/article/" + selected["id"]
+            for article in (self.api(endpoint), self.api(endpoint)):
+                self.assertEqual(article["mode"], "full")
+                self.assertEqual([block["text"] for block in article["blocks"]],
+                                 [paragraph, "The final paragraph belongs inside the story."])
+        self.assertEqual(downloads, [release, release])
+        with self.app.connect() as db:
+            self.assertIsNone(db.execute("SELECT payload FROM reading WHERE id=?", (selected["id"],)).fetchone())
+
     def test_starter_edition_and_library_link(self):
         home = urlopen(self.base, timeout=8).read()
         self.assertIn(b"<title>SEVEN.</title>", home)
@@ -209,6 +245,25 @@ class DailyBriefingTest(unittest.TestCase):
         self.assertNotIn("saved", published)
         self.assertNotIn("rating", published)
         self.assertTrue(edition["editorial"]["wisdom"]["author"])
+
+    def test_public_edition_includes_credited_science_daily_release_summaries(self):
+        source = {"id": "science-daily", "name": "ScienceDaily", "category": "Science", "language": "en"}
+        article = {
+            **self.story(1, "Science"), "kind": "Article",
+            "url": "https://www.sciencedaily.com/releases/2026/11/example.htm",
+            "summary": "Original feed summary about a new study.", "locked": False, "tags": [],
+            "feed_blocks": [{"type": "p", "text": "Personal article body"}],
+        }
+        outside = {**article, "id": "2", "url": "https://www.sciencedaily.com/news/example.htm"}
+        with patch("build_pages.research_for", return_value={}):
+            stories = public_edition([(source, [article, outside], "")], self.instant)["articles"]
+        published, other = stories
+        self.assertEqual(published["summary"], article["summary"])
+        self.assertEqual(published["url"], article["url"])
+        self.assertEqual(published["sourceCredit"], "Science Daily")
+        self.assertTrue(published["directSource"])
+        self.assertNotIn("feed_blocks", published)
+        self.assertEqual(other["summary"], "")
 
 
 if __name__ == "__main__":

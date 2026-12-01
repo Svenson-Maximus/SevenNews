@@ -85,7 +85,7 @@ const geography = createGeography({content, escapeHTML, normalized});
 const newspaper = createNewspaper({content, request, escapeHTML, safeLink});
 
 function meta(story) {
-  const parts = [story.source, formattedDate(story.date)];
+  const parts = [story.sourceCredit || story.source, formattedDate(story.date)];
   if (story.kind && story.kind !== "Article") parts.push(story.kind);
   else if (story.starter) parts.push("Briefing note");
   return parts.filter(Boolean).map(escapeHTML).join(" <span aria-hidden='true'>·</span> ");
@@ -100,16 +100,20 @@ function bookmark(story, text = false) {
 
 function card(story, featured = false) {
   const original = window.sevenNewsPages && safeLink(story.url);
+  const direct = original && story.directSource;
+  const title = escapeHTML(story.title);
+  const storyLink = direct
+    ? '<a class="story-title" href="' + original + '">' + title + '</a>'
+    : '<button class="story-title" type="button" data-action="read" data-id="' + story.id + '">' + title + '</button>';
   return '<article class="story topic-' + escapeHTML(story.category.toLowerCase()) + (featured ? " story-featured" : "") + '">'
     + '<div class="story-top"><span class="category">' + escapeHTML(storyLabel(story))
     + "</span>" + bookmark(story) + "</div>"
-    + '<h' + (featured ? "2" : "3") + '><button class="story-title" type="button" data-action="read" data-id="'
-    + story.id + '">' + escapeHTML(story.title) + "</button></h" + (featured ? "2" : "3") + ">"
-    + (story.summary ? '<p class="story-description">' + escapeHTML(story.summary) + "</p>" : "")
+    + '<h' + (featured ? "2" : "3") + '>' + storyLink + '</h' + (featured ? "2" : "3") + '>'
+    + (story.summary ? '<p class="story-description' + (direct ? ' story-summary' : '') + '">' + escapeHTML(story.summary) + "</p>" : "")
     + '<p class="story-meta">' + meta(story)
-    + (original && !featured ? ' <span aria-hidden="true">·</span> <a href="' + original
+    + (original && !direct && !featured ? ' <span aria-hidden="true">·</span> <a href="' + original
       + '" target="_blank" rel="noopener noreferrer">Source</a>' : "") + "</p>"
-    + (featured ? (original ? '<a class="button primary" href="' + original + '" target="_blank" rel="noopener noreferrer">Read at source</a>'
+    + (featured && !direct ? (original ? '<a class="button primary" href="' + original + '" target="_blank" rel="noopener noreferrer">Read at source</a>'
       : '<button type="button" class="button primary" data-action="read" data-id="' + story.id + '">Read story</button>') : "")
     + "</article>";
 }
@@ -357,9 +361,13 @@ function renderReader(story) {
     return url ? '<li><span>' + escapeHTML(item.source) + '</span><a href="' + url + '" target="_blank" rel="noopener noreferrer">'
       + escapeHTML(item.label) + "</a></li>" : "";
   }).join("");
-  const related = story.related.map(item => '<li><span>' + escapeHTML(item.source)
-    + '</span><button class="text-button" type="button" data-action="read" data-id="' + item.id + '">'
-    + escapeHTML(item.title) + "</button></li>").join("");
+  const related = story.related.map(item => {
+    const url = item.directSource && safeLink(item.url);
+    const title = escapeHTML(item.title);
+    const link = url ? '<a href="' + url + '">' + title + '</a>'
+      : '<button class="text-button" type="button" data-action="read" data-id="' + item.id + '">' + title + '</button>';
+    return '<li><span>' + escapeHTML(item.sourceCredit || item.source) + '</span>' + link + '</li>';
+  }).join("");
   readerContent.innerHTML = '<div class="reader-category topic-' + escapeHTML(story.category.toLowerCase()) + '"><span class="category">'
     + escapeHTML(storyLabel(story)) + "</span>" + (modes[story.mode] ? '<span class="label">' + modes[story.mode] + "</span>" : "")
     + '</div><h1 id="reader-title">' + escapeHTML(story.title) + '</h1><p class="story-meta">' + meta(story) + "</p>"

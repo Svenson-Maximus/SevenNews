@@ -395,7 +395,8 @@ class SevenNews:
             article = self.find_article(db, article_id)
             if article is None:
                 return None
-            row = db.execute("SELECT payload FROM reading WHERE id=?", (article_id,)).fetchone()
+            personal_download = article.get("source_id") in feeds.SCIENCE_DAILY_SOURCES
+            row = None if personal_download else db.execute("SELECT payload FROM reading WHERE id=?", (article_id,)).fetchone()
             related = related_stories(article, self.articles(db))
         if article.get("starter"):
             reading = {"mode": "paper" if article.get("pdf") else "briefing", "blocks": [
@@ -406,7 +407,7 @@ class SevenNews:
         else:
             hosts = SOURCES[article["source_id"]]["hosts"]
             reading = feeds.article_body(article, hosts, self.email)
-            if reading["mode"] in ("full", "paper"):
+            if not personal_download and reading["mode"] in ("full", "paper"):
                 with self.connect() as db:
                     db.execute("INSERT OR REPLACE INTO reading VALUES (?, ?)", (article_id, json.dumps(reading)))
         has_pdf = bool(reading.get("pdf") or article.get("pdf"))

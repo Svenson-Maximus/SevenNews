@@ -18,6 +18,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 MAX_FEED = 5_000_000
 MAX_ARTICLE = 2_500_000
 MAX_PDF = 18_000_000
+SCIENCE_DAILY_SOURCES = frozenset({"science-daily", "science-daily-paleo"})
 FOSSIL_IMAGE_HOSTS = ("phys.org", "scx2.b-cdn.net", "pensoft.net", "sciencedaily.com")
 PUBLICATION_HOSTS = (
     "admin.ch", "arxiv.org", "heise.de", "srf.ch", "aljazeera.com",
@@ -318,11 +319,12 @@ def find_open_pdf(doi, email):
 
 def article_body(article, hosts, unpaywall_email, *, printable=False):
     paper = article["kind"] != "Article"
+    science_daily = article.get("source_id") in SCIENCE_DAILY_SOURCES
     if article.get("pdf"):
         return {"mode": "paper", "blocks": [], "pdf": article["pdf"]}
     if article.get("locked"):
         return {"mode": "restricted", "blocks": []}
-    if article.get("feed_blocks") and not printable:
+    if article.get("feed_blocks") and not printable and not science_daily:
         return {"mode": "full", "blocks": article["feed_blocks"]}
     try:
         data, content_type, charset = fetch(article["url"], hosts, MAX_ARTICLE, "text/html")
@@ -337,7 +339,8 @@ def article_body(article, hosts, unpaywall_email, *, printable=False):
         page = data.decode(charset or "utf-8", errors="replace")
     except LookupError:
         page = data.decode("utf-8", errors="replace")
-    parser = ArticleHTML(printable=printable)
+    strict = printable or science_daily
+    parser = ArticleHTML(printable=strict)
     parser.feed(page)
     locked = bool(ACCESS_MARKER.search(page))
     if paper:
@@ -349,7 +352,7 @@ def article_body(article, hosts, unpaywall_email, *, printable=False):
             return {"mode": "restricted", "blocks": [], "doi": doi}
     if locked:
         return {"mode": "restricted", "blocks": []}
-    blocks = parser.result(strict=printable)
+    blocks = parser.result(strict=strict)
     if blocks:
         if printable and any(re.search(
             r"\b(?:read|continue reading) (?:the )?(?:full article|full story|rest of this article)\b|"
