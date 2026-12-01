@@ -259,6 +259,7 @@ function updateDate() {
     workout.textContent = workouts[dateNow.getDay()];
     learn.renderDaily(state.overview?.editorial?.readingPools, dateNow);
   }
+  learn.refreshWeek(dateNow);
 }
 
 function render() {

@@ -1,17 +1,30 @@
 import shutil
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from newspaper_content import complete_stories, editorial_for
+from newspaper_content import book_catalog, book_of_day, complete_stories, editorial_for
 from newspaper_pdf import compile_pdf, document, tex
 from newspaper_research import paper_sections
 
 
 class NewspaperTest(unittest.TestCase):
     instant = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
+
+    def test_book_rotation_covers_two_years_and_includes_newer_titles(self):
+        start, books = book_catalog()
+        picks = [book_of_day(start + timedelta(days=index)) for index in range(731)]
+        self.assertGreaterEqual(len(books), 731)
+        self.assertEqual(len({book["id"] for book in picks}), 731)
+        self.assertEqual(len({book["title"].casefold() for book in picks}), 731)
+        self.assertTrue(any(book.get("year", 0) >= start.year - 1 for book in picks[:14]))
+        for day in (start, start + timedelta(days=1)):
+            editor = editorial_for(day)
+            self.assertIn("oldid=", editor["book"][2])
+            self.assertTrue(editor["book"][3].strip())
+            self.assertEqual(editor["bookCredit"]["label"], "Wikipedia contributors")
 
     def test_daily_wisdom_and_complete_articles_reach_tex(self):
         body = [{"type": "p", "text": ("A historical account has evidence from multiple independent collections. " * 9).strip()}

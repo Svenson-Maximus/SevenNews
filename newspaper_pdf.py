@@ -10,14 +10,13 @@ from tempfile import TemporaryDirectory
 from urllib.parse import quote
 
 from feeds import FOSSIL_IMAGE_HOSTS, clean_url, fetch
-from newspaper_content import ROOT, editorial_calendar, editorial_for, reading_features
+from newspaper_content import ROOT, WIKI_LICENSE, editorial_calendar, editorial_for, reading_features
 
 
 TAGLINE = "A daily exploration of things worth knowing"
 LABELS = {"Technology": "AI and computer science"}
 TARGET_MIN_PAGES = 7
 TARGET_MAX_PAGES = 13
-WIKI_LICENSE = "https://creativecommons.org/licenses/by-sa/4.0/"
 TEX_CHARACTERS = str.maketrans({
     "\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "%": r"\%", "#": r"\#", "&": r"\&",
     "_": r"\_", "$": r"\$", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
@@ -47,13 +46,16 @@ def paragraphs(values):
     return "\n\n".join(tex(value) for value in values)
 
 
-def feature(label, entry, image=""):
+def feature(label, entry, image="", credit=None):
     title, byline, source, *body = entry
+    attribution = link(source, "Reading source")
+    if credit:
+        attribution = link(source, credit["label"]) + " · " + link(credit["license"], "CC BY-SA 4.0")
     return "\n".join((
         heading(label, title, tex(byline)),
         image,
         paragraphs(body),
-        r"\par\source{" + link(source, "Reading source") + "}",
+        r"\par\source{" + attribution + "}",
     ))
 
 
@@ -176,7 +178,7 @@ def document(day, stories, paper, work, extra_reading=()):
         r"\source{" + attribution + "}",
         r"\vspace{5pt}\hrule",
         r"\begin{newspapercolumns}",
-        feature("Book of the day", editorial["book"]),
+        feature("Book of the day", editorial["book"], credit=editorial.get("bookCredit")),
         feature("Philosophy", editorial["philosophy"]),
         r"\end{newspapercolumns}",
     ))

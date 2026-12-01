@@ -19,16 +19,26 @@ function createNewspaper({content, request, escapeHTML, safeLink}) {
       ${escapeHTML(wisdom.author)}, <cite>${escapeHTML(wisdom.work)}</cite></a></p></div>`;
   }
 
+  function readingSource(url, credit) {
+    const source = `<a href="${safeLink(url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(credit?.label || "Reading source")}</a>`;
+    return credit ? source + ` · <a href="${safeLink(credit.license)}">CC BY-SA 4.0</a>` : source;
+  }
+
+  function bookPreview(book, credit) {
+    const [title, subtitle, url, first, ...more] = book;
+    return `<section><p class="eyebrow">Book of the day</p><h2>${escapeHTML(title)}</h2>
+      <p class="story-meta">${escapeHTML(subtitle)}</p><p>${escapeHTML(first)}</p>
+      ${more.length ? '<details><summary>Read more about the book</summary>' + more.map(text => "<p>" + escapeHTML(text) + "</p>").join("") + "</details>" : ""}
+      <p class="edition-source">${readingSource(url, credit)}</p></section>`;
+  }
+
   function lead(editorial) {
     if (!editorial) return "";
-    const {wisdom, book, philosophy} = editorial;
+    const {wisdom, book, bookCredit, philosophy} = editorial;
     return `<section class="daily-editorial" aria-label="Daily reading">
       ${wisdomBlock(wisdom)}
       <div class="daily-editorial-grid">
-        <section><p class="eyebrow">Book of the day</p><h2>${escapeHTML(book[0])}</h2>
-        <p class="story-meta">${escapeHTML(book[1])}</p><p>${escapeHTML(book[3])}</p>
-        <details><summary>Read the rest of the summary</summary><p>${escapeHTML(book[4])}</p>
-        <p><a href="${safeLink(book[2])}" target="_blank" rel="noopener noreferrer">Read about the author</a></p></details></section>
+        ${bookPreview(book, bookCredit)}
         <section><p class="eyebrow">Philosophy today</p><h2><a href="#philosophy">${escapeHTML(philosophy[0])}</a></h2>
         <p class="story-meta">${escapeHTML(philosophy[1])}</p><p>${escapeHTML(philosophy[3])}</p>
         <p><a href="#philosophy">Read the article and see recent research</a></p></section>
@@ -36,13 +46,13 @@ function createNewspaper({content, request, escapeHTML, safeLink}) {
     </section>`;
   }
 
-  function feature(label, entry) {
+  function feature(label, entry, credit) {
     const [title, subtitle, source, ...paragraphs] = entry;
     return `<article class="edition-article">
       <header><p class="eyebrow">${escapeHTML(label)}</p><h3>${escapeHTML(title)}</h3>
       <p class="edition-byline">${escapeHTML(subtitle)}</p></header>
       ${paragraphs.map(paragraph => "<p>" + escapeHTML(paragraph) + "</p>").join("")}
-      <p class="edition-source"><a href="${safeLink(source)}">Reading source</a></p>
+      <p class="edition-source">${readingSource(source, credit)}</p>
     </article>`;
   }
 
@@ -64,7 +74,7 @@ function createNewspaper({content, request, escapeHTML, safeLink}) {
       <p class="learn-back"><a href="#learn">← Learning library</a></p>
       <div class="page-intro"><h1 tabindex="-1">Philosophy</h1></div>
       ${wisdomBlock(editorial.wisdom)}
-      ${feature("Book of the day", editorial.book)}${feature("Philosophy today", editorial.philosophy)}
+      ${feature("Book of the day", editorial.book, editorial.bookCredit)}${feature("Philosophy today", editorial.philosophy)}
       <div id="philosophy-research" role="status"></div>
     </div>`;
     const target = content.querySelector("#philosophy-research");

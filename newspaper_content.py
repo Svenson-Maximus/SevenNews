@@ -3,7 +3,7 @@
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote, urlencode
@@ -30,6 +30,7 @@ PUBLIC_INTEREST = {
     "Technology": re.compile(r"\b(?:linux|security|software|semiconductor|benchmark|patch|regulation|research|forschung)\b", re.I),
 }
 WIKIPEDIA = "https://en.wikipedia.org"
+WIKI_LICENSE = "https://creativecommons.org/licenses/by-sa/4.0/"
 READING_LABELS = {"history": "Daily history", "evolution": "Evolution and genetics"}
 WIKI_HEADING = re.compile(r"^(={2,6})\s*(.*?)\s*\1$")
 WIKI_END_MATTER = {"see also", "references", "notes", "footnotes", "bibliography", "further reading", "external links"}
@@ -44,17 +45,37 @@ def edition_day(instant):
     return instant.astimezone(ZoneInfo("Europe/Zurich")).date()
 
 
+@lru_cache(maxsize=1)
+def book_catalog():
+    try:
+        catalog = json.loads((ROOT / "books.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return EPOCH, []
+    return date.fromisoformat(catalog["start"]), catalog["books"]
+
+
+def book_of_day(day):
+    start, books = book_catalog()
+    return books[(day - start).days % len(books)] if books else None
+
+
 def editorial_for(day):
     calendar = editorial_calendar()
     index = (day - EPOCH).days
     ideas, fossils, knowledge = (calendar[key] for key in ("ideas", "fossils", "knowledge"))
-    return {
+    edition = {
         **ideas[index % len(ideas)],
         "fossil": fossils[index % len(fossils)],
         "fossilImage": index % len(fossils) == 0,
         "knowledge": knowledge[(index + index // 4) % len(knowledge)],
         "readingPools": calendar["readingPools"],
     }
+    book = book_of_day(day)
+    if book:
+        subtitle = book["topic"] + (f" · {book['year']}" if "year" in book else "")
+        edition["book"] = [book["title"], subtitle, f"{WIKIPEDIA}/w/index.php?oldid={book['revision']}", *book["paragraphs"]]
+        edition["bookCredit"] = {"label": "Wikipedia contributors", "license": WIKI_LICENSE}
+    return edition
 
 
 def reading_features(day, words):

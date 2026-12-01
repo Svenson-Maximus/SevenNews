@@ -68,23 +68,41 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     </form>`;
   }
 
-  function home() {
-    const today = new Date();
-    const day = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86_400_000);
-    const reading = readings[day % readings.length];
+  function zurichDay(instant) {
+    const parts = Object.fromEntries(readingDate.formatToParts(instant).map(part => [part.type, part.value]));
+    return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86_400_000;
+  }
+
+  // The Unix epoch began on Thursday. Offset the day so the weeks begin on Monday.
+  const zurichWeek = instant => Math.floor((zurichDay(instant) + 3) / 7);
+
+  function weeklyFeature(instant = new Date()) {
+    const week = zurichWeek(instant);
+    const reading = readings[week % readings.length];
     const topic = shelves.find(shelf => shelf.readings.includes(reading)).topic;
+    return `<section class="learn-feature topic-${topic}" aria-labelledby="learn-feature-title" data-learn-week="${week}">
+      <div><p class="story-meta">This week’s deep read · Wikipedia</p>
+      <h2 id="learn-feature-title">${escapeHTML(reading[0])}</h2>
+      <p>${escapeHTML(reading[1])}</p></div>
+      <a class="button secondary" href="${articlePage(reading[0])}">Read article</a>
+    </section>`;
+  }
+
+  function refreshWeek(instant = new Date()) {
+    const feature = content.querySelector("[data-learn-week]");
+    if (feature && Number(feature.dataset.learnWeek) !== zurichWeek(instant)) {
+      feature.outerHTML = weeklyFeature(instant);
+    }
+  }
+
+  function home() {
     return `<div class="page-intro"><div><h1 tabindex="-1">Learn</h1>
       <p>Deep reads on your interests and the world beyond them.</p></div>
       <div class="briefing-actions"><a href="#philosophy" class="button secondary">Philosophy today</a>
       <a href="#learn/news" class="button secondary">Learning in the news</a></div></div>
       ${searchBar()}
       <div id="learn-topics"></div>
-      <section class="learn-feature topic-${topic}" aria-labelledby="learn-feature-title">
-        <div><p class="story-meta">Today’s deep read · Wikipedia</p>
-        <h2 id="learn-feature-title">${escapeHTML(reading[0])}</h2>
-        <p>${escapeHTML(reading[1])}</p></div>
-        <a class="button secondary" href="${articlePage(reading[0])}">Read article</a>
-      </section>
+      ${weeklyFeature()}
       <div class="learn-shelves">${shelves.map(shelf => `<section class="learn-shelf topic-${shelf.topic}">
         <h2>${escapeHTML(shelf.name)}</h2>
         <ul>${[...shelf.readings, ...shelf.sources].map(readingCard).join("")}</ul>
@@ -173,8 +191,7 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
   function renderDaily(pools, instant = new Date()) {
     const anchor = content.querySelector("#daily-reads");
     if (!anchor || !pools?.history?.length || !pools?.evolution?.length) return;
-    const parts = Object.fromEntries(readingDate.formatToParts(instant).map(part => [part.type, part.value]));
-    const day = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86_400_000;
+    const day = zurichDay(instant);
     if (Number(dailyRoot?.dataset.day) === day) {
       if (anchor !== dailyRoot) anchor.replaceWith(dailyRoot);
       return;
@@ -314,5 +331,5 @@ function createLearn({content, escapeHTML, safeLink, recall}) {
     } else recall.fromArticle({title, url});
   });
 
-  return {render, renderDaily};
+  return {render, renderDaily, refreshWeek};
 }
