@@ -10,7 +10,7 @@ const toast = document.querySelector("#toast");
 const state = {overview: null, editing: null, article: null, pdf: "", query: "", expanded: 0, poll: null, toast: null};
 const priorityNames = {1: "Light", 2: "Regular", 3: "More often"};
 const learning = new Set(["Science", "History", "Paleontology"]);
-const categoryNames = {Technology: "AI & computer science", Paleontology: "Paleontology"};
+const categoryNames = {Technology: "AI & computer science", Climate: "Climate & Environment"};
 const sections = [
   {name: "For you", key: "interests"},
   {name: "Switzerland", key: "switzerland", page: "switzerland", topic: "switzerland"},
@@ -18,6 +18,20 @@ const sections = [
   {name: "Learning in the news", key: "learn", page: "learn/news"},
 ];
 const ADDITIONAL_PAGE_SIZE = 24;
+const climateSection = {name: "Climate & Environment", page: "climate", topic: "climate"};
+const CLIMATE_CHARTS = [
+  ["CO₂ emissions per person", "co-emissions-per-capita?tab=chart&country=~CHE~OWID_WRL",
+    "Compare annual emissions from fossil fuels and industry in Switzerland with the world average."],
+  ["Global temperature change", "temperature-anomaly?tab=chart",
+    "See how global temperatures have changed relative to the pre-industrial period."],
+  ["Electricity from renewables", "electricity-mix?frequency=annual&metric=share_of_generation&source=renewables&tab=chart&country=~CHE~OWID_WRL",
+    "Compare the share of electricity generated from renewable sources in Switzerland and worldwide."],
+  ["Forest cover", "forest-area-as-share-of-land-area?tab=chart&country=~CHE~OWID_WRL",
+    "Compare changes in the share of land covered by forest in Switzerland and globally."],
+  ["Protected land", "terrestrial-protected-areas?tab=chart&country=~CHE~OWID_WRL",
+    "Compare how much land is protected in Switzerland and worldwide."],
+];
+const zurichDay = new Intl.DateTimeFormat("sv-SE", {dateStyle: "short", timeZone: "Europe/Zurich"});
 const workouts = [
   "Stretching", "Upper-body strength", "Lower-body strength", "Cardio",
   "Upper-body strength", "Lower-body strength", "Cardio",
@@ -45,7 +59,7 @@ function formattedDate(value, options = {month: "short", day: "numeric", year: "
 
 function view() {
   const [name, parameter] = (location.hash.slice(1) || "today").split("/");
-  const pages = ["today", "switzerland", "world", "learn", "philosophy", "newspaper", "geography", "java", "recall", "topics", "saved", "sources", "topic", "search", "article", "reading"];
+  const pages = ["today", "switzerland", "world", "climate", "learn", "philosophy", "newspaper", "geography", "java", "recall", "topics", "saved", "sources", "topic", "search", "article", "reading"];
   return {name: pages.includes(name) ? name : "today", parameter};
 }
 
@@ -158,17 +172,52 @@ function briefingSection(section, stories) {
     + "</div>" + storyList(stories) + "</section>";
 }
 
+function climateStories(articles, days = 21, now = Date.now()) {
+  return articles.filter(story => {
+    const age = now - Date.parse(story.date);
+    return story.climateRegion && !story.starter && age >= 0 && age <= days * 86_400_000;
+  }).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+}
+
+function climateChart(now = new Date()) {
+  const monday = Date.UTC(2026, 10, 30);
+  const week = Math.floor((Date.parse(zurichDay.format(now)) - monday) / 604_800_000);
+  return CLIMATE_CHARTS[((week % CLIMATE_CHARTS.length) + CLIMATE_CHARTS.length) % CLIMATE_CHARTS.length];
+}
+
+function climatePage(articles) {
+  const stories = climateStories(articles);
+  const [title, path, caption] = climateChart();
+  const chartURL = escapeHTML("https://ourworldindata.org/grapher/" + path);
+  const news = (region, heading) => '<section class="climate-' + region + '">'
+    + '<div class="section-heading"><h2>' + heading + '</h2></div>'
+    + storyList(stories.filter(story => story.climateRegion === region), "No recent stories in this region.")
+    + '</section>';
+  return '<div class="page-intro topic-climate"><div><h1 tabindex="-1">Climate &amp; Environment</h1></div></div>'
+    + '<div class="climate-layout topic-climate">'
+    + '<section class="climate-chart" aria-labelledby="climate-chart-heading">'
+    + '<div class="section-heading"><h2 id="climate-chart-heading">Chart of the week</h2></div>'
+    + '<h3>' + escapeHTML(title) + '</h3><p>' + escapeHTML(caption) + '</p>'
+    + '<iframe src="' + chartURL + '" title="' + escapeHTML(title + " — Our World in Data")
+    + '" loading="lazy" referrerpolicy="no-referrer" allow="web-share; clipboard-write"></iframe>'
+    + '<a class="text-button" href="' + chartURL + '" target="_blank" rel="noopener noreferrer">Open chart at Our World in Data</a>'
+    + '</section>' + news("switzerland", "Switzerland") + news("global", "Around the world") + '</div>';
+}
+
 function today(overview) {
   const articles = overview.articles;
   const briefing = overview.briefing;
   const byId = new Map(articles.map(story => [story.id, story]));
+  const climate = climateStories(articles, 7).find(story => story.rating >= 0 && !story.locked);
+  if (climate) byId.delete(climate.id);
   const selected = new Set(Object.values(briefing.sections).flat());
-  const included = articles.filter(story => selected.has(story.id));
+  const included = articles.filter(story => selected.has(story.id) && byId.has(story.id));
   const lead = (overview.liveCount ? briefing.sections.interests.map(id => byId.get(id)).find(story => story?.kind === "Article")
     : included.find(story => story.vote)) || included[0];
-  const earlier = briefing.earlier.map(id => byId.get(id));
-  const extra = briefing.extra.slice(0, state.expanded).map(id => byId.get(id));
-  const left = briefing.extra.length - extra.length;
+  const earlier = briefing.earlier.map(id => byId.get(id)).filter(Boolean);
+  const extraIds = briefing.extra.filter(id => byId.has(id));
+  const extra = extraIds.slice(0, state.expanded).map(id => byId.get(id));
+  const left = extraIds.length - extra.length;
   const updated = overview.sources.some(source => source.count > 0);
   const status = window.sevenNewsPages ? "Scheduled"
     : overview.liveCount ? (updated ? "Live feeds" : "Cached feeds") : "Starter edition";
@@ -186,7 +235,8 @@ function today(overview) {
     + '<span>Find the country, name its capital, and estimate its population</span><span aria-hidden="true">→</span></a>'
     + '<div class="front-layout"><div class="front-main">' + hero
     + sections.map(section => briefingSection(section,
-      briefing.sections[section.key].filter(id => id !== lead?.id).map(id => byId.get(id)))).join("")
+      briefing.sections[section.key].filter(id => id !== lead?.id).map(id => byId.get(id)).filter(Boolean))).join("")
+    + briefingSection(climateSection, climate ? [climate] : [])
     + briefingSection({name: "Earlier this week"}, earlier)
     + '<div id="briefing-extra">' + briefingSection({name: "More from the past 24 hours"}, extra) + "</div>"
     + moreButton
@@ -337,6 +387,7 @@ function render() {
   if (current.name === "sources") content.innerHTML = sourcesPage(overview);
   if (current.name === "switzerland") content.innerHTML = listPage("Switzerland", articles.filter(story => story.category === "Switzerland"));
   if (current.name === "world") content.innerHTML = listPage("World", articles.filter(story => story.category === "World"));
+  if (current.name === "climate") content.innerHTML = climatePage(articles);
   if (current.name === "learn") {
     content.innerHTML = '<p class="learn-back"><a href="#learn">← Learning library</a></p>'
       + listPage("Learning in the news", articles.filter(story => learning.has(story.category)), "Recent science, paleontology, and history stories.");
@@ -491,7 +542,7 @@ searchForm.addEventListener("submit", event => {
 window.addEventListener("hashchange", () => {
   state.editing = null;
   render();
-  if (["recall", "learn", "geography", "java", "philosophy"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
+  if (["recall", "learn", "climate", "geography", "java", "philosophy"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
   window.scrollTo(0, 0);
   if (location.hash === "#sources/university") content.querySelector("#university-access h2")?.focus();
 });

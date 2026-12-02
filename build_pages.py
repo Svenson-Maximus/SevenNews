@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from feeds import MAX_PDF, SCIENCE_DAILY_SOURCES, article_body, arxiv_abstract, arxiv_pdf, fetch
-from sevennews import DEFAULT_TOPICS, ROOT, collect_feeds
+from sevennews import DEFAULT_TOPICS, ROOT, climate_region, collect_feeds
 from newspaper_content import complete_stories, edition_day, editorial_for
 from newspaper_pdf import compile_pdf
 from newspaper_research import CC_BY, research_for
@@ -36,15 +36,18 @@ def public_edition(results, instant):
     sources = []
     for source, entries, error in results:
         days = {"fossil-record": 30, "world-in-data": 14}.get(source["id"], 7)
-        cutoff = instant - timedelta(days=days)
         sources.append({
             **{key: source[key] for key in ("id", "name", "category", "language")},
             "count": len(entries), "error": error,
         })
         for entry in entries:
+            region = climate_region(entry)
+            cutoff = instant - timedelta(days=max(days, 21) if region else days)
             if not entry["date"] or datetime.fromisoformat(entry["date"]) < cutoff:
                 continue
             story = {key: entry[key] for key in PUBLIC_FIELDS}
+            if region:
+                story["climateRegion"] = region
             science_daily = source["id"] in SCIENCE_DAILY_SOURCES
             permitted_summary = source["id"] in EXCERPT_SOURCES or (
                 science_daily and urlsplit(story["url"]).path.startswith("/releases/")

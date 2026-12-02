@@ -271,6 +271,21 @@ class DailyBriefingTest(unittest.TestCase):
         self.assertNotIn("rating", published)
         self.assertTrue(edition["editorial"]["wisdom"]["author"])
 
+    def test_climate_news_preserves_region_and_uses_a_longer_public_window(self):
+        source = {"id": "srf-ch", "name": "SRF Schweiz", "category": "Switzerland", "language": "de"}
+        article = {**self.story(1, "Switzerland", hours_ago=240), "kind": "Article",
+                   "url": "https://www.srf.ch/news/example", "locked": False, "summary": "", "tags": []}
+        glacier = {**article, "title": "Die Schweizer Gletscher schrumpfen"}
+        ordinary = {**article, "id": "2", "title": "Resultate der Gemeindewahlen"}
+        discovery = {**article, "id": "4", "title": "Gletschermumie auf Urner Gletscher entdeckt"}
+        global_source = {"id": "carbon-brief", "name": "Carbon Brief", "category": "Climate", "language": "en"}
+        worldwide = {**article, "id": "3", "title": "Flood risk in coastal cities", "category": "Climate"}
+        with patch("build_pages.research_for", return_value={}):
+            edition = public_edition([(source, [glacier, ordinary, discovery], ""), (global_source, [worldwide], "")],
+                                     self.instant)
+        regions = {story["id"]: story["climateRegion"] for story in edition["articles"]}
+        self.assertEqual(regions, {"1": "switzerland", "3": "global"})
+
     def test_public_edition_includes_credited_science_daily_release_summaries(self):
         source = {"id": "science-daily", "name": "ScienceDaily", "category": "Science", "language": "en"}
         article = {

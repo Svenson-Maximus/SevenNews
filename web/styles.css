@@ -15,6 +15,7 @@
   --focus: #795740;
   --tech: #205d89;
   --science: #4d672d;
+  --climate: #326244;
   --paleo: #8d4a25;
   --history: #704878;
   --world: #4e5579;
@@ -51,6 +52,7 @@
   --focus: #e6ba97;
   --tech: #acd1ff;
   --science: #c0d99a;
+  --climate: #a4d6aa;
   --paleo: #eab78a;
   --history: #d4b4e2;
   --world: #bcc1f2;
@@ -70,6 +72,7 @@
 
 .topic-technology { --topic: var(--tech); }
 .topic-science { --topic: var(--science); }
+.topic-climate { --topic: var(--climate); }
 .topic-paleontology { --topic: var(--paleo); }
 .topic-history { --topic: var(--history); }
 .topic-world { --topic: var(--world); }
@@ -451,6 +454,28 @@ dialog::backdrop { background: var(--backdrop); }
 .coverage li span { font-size: .86rem; color: var(--muted); }
 .coverage a { font-size: .94rem; }
 .paper-frame { width: 100%; min-height: 65vh; margin-top: .7rem; border: 1px solid var(--line); }
+
+.climate-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 29rem);
+  grid-template-areas: "swiss chart" "global chart";
+  align-items: start;
+  gap: 1.65rem 2rem;
+}
+.climate-switzerland { grid-area: swiss; }
+.climate-global { grid-area: global; }
+.climate-chart { grid-area: chart; min-width: 0; }
+.climate-layout .section-heading { color: var(--topic); }
+.climate-layout .story-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.climate-chart h3 { margin-top: .8rem; font-size: 1.3rem; }
+.climate-chart p { margin: .4rem 0 .65rem; color: var(--muted); }
+.climate-chart iframe { display: block; width: 100%; height: 29rem; border: 1px solid var(--line); background: white; }
+.climate-chart .text-button { display: inline-block; margin-top: .6rem; }
+
+@media (max-width: 54rem) {
+  .climate-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chart" "swiss" "global"; }
+  .climate-chart iframe { height: 26rem; }
+}
 
 .java-levels { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
 .java-levels [aria-current] { background: var(--pale); color: var(--brand-strong); border-color: var(--brand); }

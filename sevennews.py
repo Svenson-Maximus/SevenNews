@@ -37,6 +37,20 @@ DEFAULT_TOPICS = (
 )
 DAILY_STORY_LIMIT = 42
 SECTION_LIMITS = {"switzerland": 9, "world": 11, "learn": 8, "interests": 14}
+CLIMATE_TERMS = re.compile(
+    r"\b(?:climate (?:change|crisis|policy|science|action|adaptation|summit|risk|finance)|"
+    r"global warming|greenhouse gas\w*|(?:carbon|methane|co₂|co2) emissions?|"
+    r"biodiversit\w*|deforestation|(?:nature|wildlife) conservation|wildfires?|flood(?:s|ing)?|"
+    r"renewable energy|heatwaves?|(?:record|extreme) heat|coral bleaching|sea[- ]level rise|"
+    r"klimawandel|klimaschutz|klimakrise|klimapolitik|klimaanpassung|klimakonferenz|"
+    r"klimaziel\w*|erwärmung|treibhausgas\w*|gletscher(?:schwund|schmelze|rückgang|verlust|bilanz|masse)|hochwasser\w*|"
+    r"(?:glaciers?|gletscher)\b[^.!?]{0,40}\b(?:melt\w*|retreat\w*|shrink\w*|loss|schmelz\w*|schrumpf\w*)|"
+    r"(?:melting|retreating|shrinking|schmelzend\w*|schrumpfend\w*) (?:glaciers?|gletscher)|"
+    r"überschwemmung\w*|waldbr\w*|hitzewell\w*|artenschutz)\b",
+    re.I,
+)
+CLIMATE_TAGS = {"climate", "environment", "klima", "umwelt", "klima & umwelt", "klima und umwelt"}
+SWISS_CLIMATE_TERMS = re.compile(r"\b(?:switzerland|swiss|schweiz\w*|suisse|svizzera)\b", re.I)
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -127,18 +141,35 @@ def related_stories(article, candidates):
     return [item[1] for item in sorted(results.values(), key=lambda item: -item[0])[:6]]
 
 
+def climate_region(article):
+    category = article["category"]
+    title = article["title"]
+    if category == "Climate":
+        region = SOURCES.get(article.get("source_id"), {}).get("region")
+        return region or ("switzerland" if SWISS_CLIMATE_TERMS.search(title) else "global")
+    if category in ("Switzerland", "World", "Science"):
+        tags = article.get("tags", [])
+        if CLIMATE_TAGS.intersection(tag.casefold() for tag in tags) or CLIMATE_TERMS.search(
+            " ".join((title, *tags))
+        ):
+            return "switzerland" if category == "Switzerland" or SWISS_CLIMATE_TERMS.search(title) else "global"
+    return ""
+
+
 def article_card(article):
     fields = ("id", "title", "source", "category", "date", "summary", "tags", "kind", "starter", "vote")
     card = {field: article[field] for field in fields if field in article}
     if article.get("source_id") == "arxiv":
         card["summary"] = feeds.arxiv_abstract(card["summary"])
+    if region := climate_region(article):
+        card["climateRegion"] = region
     return card
 
 
 def briefing_section(story):
     if story["category"] in ("Switzerland", "World"):
         return story["category"].lower()
-    if story["category"] in ("Science", "History"):
+    if story["category"] in ("Science", "History", "Climate"):
         return "learn"
     return "interests"
 
@@ -496,7 +527,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://en.wikipedia.org; "
             "img-src 'self' https://phys.org https://*.phys.org https://scx2.b-cdn.net "
             "https://pensoft.net https://*.pensoft.net https://sciencedaily.com https://*.sciencedaily.com; "
-            "frame-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
+            "frame-src 'self' blob: https://ourworldindata.org/grapher/; "
+            "object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
         )
         if self.path.partition("?")[0] == "/java-worker.js":
             policy = "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self'"

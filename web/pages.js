@@ -53,7 +53,7 @@
   function category(story) {
     const name = story.category.toLowerCase();
     if (name === "switzerland" || name === "world") return name;
-    return name === "science" || name === "history" ? "learn" : "interests";
+    return ["science", "history", "climate"].includes(name) ? "learn" : "interests";
   }
 
   function spreadSources(stories) {
