@@ -240,7 +240,7 @@ function today(overview) {
     + briefingSection({name: "Earlier this week"}, earlier)
     + '<div id="briefing-extra">' + briefingSection({name: "More from the past 24 hours"}, extra) + "</div>"
     + moreButton
-    + (!lead && !earlier.length ? '<p class="empty">No recent stories yet. Refresh to check the feeds.</p>' : "")
+    + (!lead && !earlier.length && !climate ? '<p class="empty">No recent stories yet. Refresh to check the feeds.</p>' : "")
     + '<section id="daily-reads"></section></div>' + topicSidebar(overview.topics) + "</div>";
 }
 
