@@ -45,7 +45,7 @@ function formattedDate(value, options = {month: "short", day: "numeric", year: "
 
 function view() {
   const [name, parameter] = (location.hash.slice(1) || "today").split("/");
-  const pages = ["today", "switzerland", "world", "learn", "philosophy", "newspaper", "geography", "recall", "topics", "saved", "sources", "topic", "search"];
+  const pages = ["today", "switzerland", "world", "learn", "philosophy", "newspaper", "geography", "java", "recall", "topics", "saved", "sources", "topic", "search"];
   return {name: pages.includes(name) ? name : "today", parameter};
 }
 
@@ -82,6 +82,7 @@ function safeLink(value) {
 const recall = createRecall({content, escapeHTML, safeLink, notify});
 const learn = createLearn({content, escapeHTML, safeLink, recall});
 const geography = createGeography({content, escapeHTML, normalized});
+const javaPractice = createJavaPractice({content, escapeHTML});
 const newspaper = createNewspaper({content, request, escapeHTML, safeLink});
 
 function meta(story) {
@@ -274,7 +275,8 @@ function render() {
   const library = current.name === "learn" && current.parameter !== "news";
   updateDate();
   if (current.name !== "geography") geography.leave();
-  if (!overview && !["recall", "geography", "philosophy"].includes(current.name) && !library) return;
+  if (current.name !== "java") javaPractice.leave();
+  if (!overview && !["recall", "geography", "java", "philosophy"].includes(current.name) && !library) return;
   document.querySelectorAll("[data-view]").forEach(link => {
     const selected = link.dataset.view === current.name || (current.name === "topic" && link.dataset.view === "topics")
       || (current.name === "philosophy" && link.dataset.view === "learn");
@@ -287,6 +289,10 @@ function render() {
   }
   if (current.name === "geography") {
     geography.render();
+    return;
+  }
+  if (current.name === "java") {
+    javaPractice.render(current.parameter);
     return;
   }
   if (current.name === "newspaper") {
@@ -459,7 +465,7 @@ searchForm.addEventListener("submit", event => {
 window.addEventListener("hashchange", () => {
   state.editing = null;
   render();
-  if (["recall", "learn", "geography", "philosophy"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
+  if (["recall", "learn", "geography", "java", "philosophy"].includes(view().name)) content.querySelector("h1")?.focus({preventScroll: true});
   window.scrollTo(0, 0);
   if (location.hash === "#sources/university") content.querySelector("#university-access h2")?.focus();
 });

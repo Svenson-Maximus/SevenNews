@@ -163,6 +163,17 @@ class SevenNewsTest(unittest.TestCase):
         self.api("/api/library", {"url": "https://library.ethz.ch/en/"})
         self.assertEqual(self.api("/api/overview")["library"], "https://library.ethz.ch/en/")
 
+    def test_java_compiler_assets_and_worker_policy(self):
+        with urlopen(self.base, timeout=8) as home:
+            self.assertIn(b'href="#java"', home.read())
+            self.assertNotIn("'unsafe-eval'", home.headers["Content-Security-Policy"])
+        with urlopen(self.base + "/java-worker.js", timeout=8) as worker:
+            self.assertIn("'unsafe-eval'", worker.headers["Content-Security-Policy"])
+            self.assertIn(b"compiler.wasm-runtime.js", worker.read())
+        with urlopen(self.base + "/compiler.wasm", timeout=8) as compiler:
+            self.assertEqual(compiler.headers.get_content_type(), "application/wasm")
+            self.assertEqual(compiler.read(4), b"\x00asm")
+
     def test_private_proxy_uses_the_configured_https_origin(self):
         host = "sevennews.example.ts.net"
         origin = "https://" + host

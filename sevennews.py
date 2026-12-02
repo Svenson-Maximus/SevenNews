@@ -44,6 +44,14 @@ STATIC_FILES = {
     "/recall.js": ("recall.js", "text/javascript; charset=utf-8"),
     "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
     "/geography.js": ("geography.js", "text/javascript; charset=utf-8"),
+    "/java-problems.js": ("java-problems.js", "text/javascript; charset=utf-8"),
+    "/java-practice.js": ("java-practice.js", "text/javascript; charset=utf-8"),
+    "/java-worker.js": ("java-worker.js", "text/javascript; charset=utf-8"),
+    "/java-runtime-license.txt": ("java-runtime-license.txt", "text/plain; charset=utf-8"),
+    "/compiler.wasm": ("compiler.wasm", "application/wasm"),
+    "/compiler.wasm-runtime.js": ("compiler.wasm-runtime.js", "text/javascript; charset=utf-8"),
+    "/compile-classlib-teavm.bin": ("compile-classlib-teavm.bin", "application/octet-stream"),
+    "/runtime-classlib-teavm.bin": ("runtime-classlib-teavm.bin", "application/octet-stream"),
     "/geography-data.json": ("geography-data.json", "application/json; charset=utf-8"),
     "/newspaper.js": ("newspaper.js", "text/javascript; charset=utf-8"),
     "/newspaper.css": ("newspaper.css", "text/css; charset=utf-8"),
@@ -479,12 +487,15 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
-        self.send_header("Content-Security-Policy", (
+        policy = (
             "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://en.wikipedia.org; "
             "img-src 'self' https://phys.org https://*.phys.org https://scx2.b-cdn.net "
             "https://pensoft.net https://*.pensoft.net https://sciencedaily.com https://*.sciencedaily.com; "
             "frame-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
-        ))
+        )
+        if self.path.partition("?")[0] == "/java-worker.js":
+            policy = "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self'"
+        self.send_header("Content-Security-Policy", policy)
         self.end_headers()
         try:
             self.wfile.write(data)

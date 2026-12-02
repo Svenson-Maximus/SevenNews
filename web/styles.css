@@ -452,6 +452,22 @@ dialog::backdrop { background: var(--backdrop); }
 .coverage a { font-size: .94rem; }
 .paper-frame { width: 100%; min-height: 65vh; margin-top: .7rem; border: 1px solid var(--line); }
 
+.java-levels { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+.java-levels [aria-current] { background: var(--pale); color: var(--brand-strong); border-color: var(--brand); }
+.java-problem { max-width: 46rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.java-problem h2 { font-size: clamp(1.7rem, 3.8vw, 2.5rem); line-height: 1.1; }
+.java-problem > p { margin-block: .8rem; }
+.java-problem h3 { margin-top: 1.25rem; font-size: 1.15rem; }
+.java-examples { display: grid; gap: .5rem; margin-top: .5rem; }
+.java-examples li { display: grid; gap: .25rem; padding: .65rem .8rem; background: var(--surface); border: 1px solid var(--line); }
+.java-practice code { font-size: .9em; overflow-wrap: anywhere; }
+.java-editor { display: grid; gap: .6rem; max-width: 54rem; margin-top: 1.35rem; }
+.java-editor textarea, .java-output { font: 1rem/1.55 ui-monospace, Consolas, monospace; }
+.java-editor textarea { min-height: 15rem; resize: vertical; tab-size: 4; }
+.java-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.java-output { margin: 0; padding: .8rem; background: var(--surface); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.java-output:empty { display: none; }
+
 @media (max-width: 68rem) {
   .shell { width: calc(100% - 3rem); }
   .front-layout { grid-template-columns: minmax(0, 1fr) 14.5rem; gap: 1.15rem; }

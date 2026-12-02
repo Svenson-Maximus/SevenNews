@@ -45,6 +45,8 @@ The direct Python launch stores your data in `.data/`. To move to a different po
 
 The source list is in `sources.json`. The app uses Python's standard library and SQLite, with a browser interface written in HTML, CSS, and JavaScript.
 
+Open **Java** for one easy, medium, and hard problem each day. The 36-problem rotation follows the date in Zurich. Edit the method in `Solution.java` and select **Run tests** to see compiler messages and case results. Drafts are stored in the browser. The [TeaVM compiler](https://github.com/konsoletyper/teavm-javac) loads when you first run a test and runs in a browser worker. Its [license and source details](web/java-runtime-license.txt) accompany the compiler files.
+
 ## Public GitHub Pages edition
 
 The public edition is scheduled to rebuild from publisher feeds every two hours through GitHub Actions. **Scheduled** opens Feed sources, which shows the last publish time. In repository settings, select **GitHub Actions** as the Pages source, then run **Publish SevenNews** for the first deployment.

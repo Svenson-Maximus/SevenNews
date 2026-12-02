@@ -20,6 +20,8 @@ from newspaper_research import CC_BY, research_for
 EXCERPT_SOURCES = {"heise-it", "heise-developer", "heise-security", "ct"}
 ASSETS = (
     "app.js", "theme.js", "pages.js", "recall.js", "learn.js", "geography.js",
+    "java-problems.js", "java-practice.js", "java-worker.js", "java-runtime-license.txt",
+    "compiler.wasm", "compiler.wasm-runtime.js", "compile-classlib-teavm.bin", "runtime-classlib-teavm.bin",
     "geography-data.json", "styles.css", "sven-mark.png", "favicon.ico",
     "newspaper.js", "newspaper.css", "archaeopteryx.jpg",
 )
