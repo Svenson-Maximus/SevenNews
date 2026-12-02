@@ -139,7 +139,7 @@ function createJavaPractice({content, escapeHTML}) {
     leave();
     const today = new Date();
     const problem = dailyJavaProblems(today)[level];
-    const [title, signature, description, cases] = problem;
+    const [title, , description, cases] = problem;
     const date = javaDayKey.format(today);
     const dateLabel = javaDateLabel.format(today);
     content.innerHTML = '<div class="java-practice" data-level="' + level + '">'
@@ -152,12 +152,11 @@ function createJavaPractice({content, escapeHTML}) {
       + '</nav><section class="java-problem" aria-labelledby="java-problem-title">'
       + '<h2 id="java-problem-title">' + escapeHTML(title) + '</h2>'
       + '<p>' + escapeHTML(description) + '</p>'
-      + '<p><code>' + escapeHTML(signature) + '</code></p>'
       + '<h3>Examples</h3><ul class="java-examples">' + cases.slice(0, 2).map(([args, expected]) =>
         '<li><code>' + escapeHTML("solve(" + args + ")") + '</code>'
         + '<span>Returns <code>' + escapeHTML(expected) + '</code></span></li>').join("")
       + '</ul></section><section class="java-editor" aria-label="Java editor">'
-      + '<label for="java-code"><strong>Solution.java</strong></label>'
+      + '<label for="java-code">Fill in <code>solve</code> in <strong>Solution.java</strong>.</label>'
       + '<textarea id="java-code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" maxlength="16000"></textarea>'
       + '<div class="java-actions"><button type="button" class="button primary" id="java-run">Run tests</button>'
       + '<button type="button" class="button secondary" id="java-stop" hidden>Stop</button>'

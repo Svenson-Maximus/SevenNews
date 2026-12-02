@@ -34,8 +34,9 @@ PAPER_FILENAME = re.compile(r"paper-[a-f0-9]{24}\.pdf")
 def public_edition(results, instant):
     articles = {}
     sources = []
-    cutoff = instant - timedelta(days=7)
     for source, entries, error in results:
+        days = {"fossil-record": 30, "world-in-data": 14}.get(source["id"], 7)
+        cutoff = instant - timedelta(days=days)
         sources.append({
             **{key: source[key] for key in ("id", "name", "category", "language")},
             "count": len(entries), "error": error,

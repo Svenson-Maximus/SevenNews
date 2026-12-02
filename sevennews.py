@@ -231,6 +231,7 @@ class SevenNews:
             db.executescript("""
                 PRAGMA journal_mode=WAL;
                 CREATE TABLE IF NOT EXISTS article (id TEXT PRIMARY KEY, published TEXT, payload TEXT);
+                CREATE INDEX IF NOT EXISTS article_published ON article (published);
                 CREATE TABLE IF NOT EXISTS topic (
                     id INTEGER PRIMARY KEY, name TEXT NOT NULL, slug TEXT UNIQUE NOT NULL,
                     keywords TEXT NOT NULL, boost INTEGER NOT NULL CHECK (boost BETWEEN 1 AND 3)
@@ -257,9 +258,13 @@ class SevenNews:
             db.close()
 
     def articles(self, db):
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
         rows = db.execute("""
-            SELECT payload FROM article ORDER BY published DESC LIMIT 900
-        """).fetchall()
+            WITH newest AS (SELECT id FROM article ORDER BY published DESC LIMIT 900)
+            SELECT payload FROM article
+            WHERE published >= ? OR id IN (SELECT id FROM newest)
+            ORDER BY published DESC
+        """, (cutoff,)).fetchall()
         saved_rows = db.execute("""
             SELECT article.payload FROM article JOIN feedback USING(id) WHERE feedback.saved = 1
         """).fetchall()

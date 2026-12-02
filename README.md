@@ -62,6 +62,8 @@ Open [localhost:8081](http://localhost:8081/). Topics, saved articles, ratings, 
 
 ## Read on your phone
 
+Use **In-page reading** on the public homepage for the full articles and papers available there. For a publisher link or preview, **Open private reader on this computer** opens the same story in the Docker edition at localhost:8080.
+
 For private access from anywhere, install [Tailscale](https://tailscale.com/docs/install) on the host and your phone and sign both devices into the same personal Tailscale network.
 
 1. Start the reader on port 8080. In an Administrator terminal on Windows, run `tailscale serve --bg 8080`. Follow the HTTPS setup prompt if it appears, then copy the `https://…ts.net` address shown by [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve).

@@ -444,7 +444,7 @@ dialog::backdrop { background: var(--backdrop); }
 .reader-text pre { padding: .9rem; margin-block: 1rem; overflow: auto; background: var(--pale); font: .95rem/1.45 ui-monospace, Consolas, monospace; }
 .reader-text .bullet { display: list-item; margin-inline-start: 1.25rem; }
 .reader-note { color: var(--muted); font: .9rem/1.55 var(--sans); }
-.reader-source { margin-top: 1.3rem; font-size: .92rem; }
+.reader-source { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.3rem; font-size: .92rem; }
 .coverage { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); scroll-margin-top: 4rem; }
 .coverage h2 { font-size: 1.65rem; }
 .coverage li { display: grid; grid-template-columns: minmax(7rem, 10rem) 1fr; gap: .65rem; padding-block: .46rem; }

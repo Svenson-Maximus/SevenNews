@@ -174,6 +174,20 @@ class SevenNewsTest(unittest.TestCase):
             self.assertEqual(compiler.headers.get_content_type(), "application/wasm")
             self.assertEqual(compiler.read(4), b"\x00asm")
 
+    def test_recent_low_volume_source_survives_a_busy_feed(self):
+        instant = datetime.now(timezone.utc)
+        recent = instant.isoformat()
+        sparse_date = (instant - timedelta(days=8)).isoformat()
+        old_date = (instant - timedelta(days=20)).isoformat()
+        entries = [(str(i), recent, json.dumps({"id": str(i)})) for i in range(901)]
+        entries += [(id, published, json.dumps({"id": id}))
+                    for id, published in (("journal", sparse_date), ("older", old_date))]
+        with self.app.connect() as db:
+            db.executemany("INSERT INTO article VALUES (?, ?, ?)", entries)
+            ids = {story["id"] for story in self.app.articles(db)}
+        self.assertIn("journal", ids)
+        self.assertNotIn("older", ids)
+
     def test_private_proxy_uses_the_configured_https_origin(self):
         host = "sevennews.example.ts.net"
         origin = "https://" + host

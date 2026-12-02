@@ -169,8 +169,9 @@
       if (!story) throw new Error("This story is no longer in the published edition.");
       const mode = story.locked ? "restricted" : story.pdf ? "paper" : story.blocks?.length ? "full"
         : story.summary ? "preview" : "link";
+      const reason = mode === "link" ? "Open the publisher’s article or read it in your private edition when available." : "";
       return {...story, mode, blocks: story.blocks || [], pdfSource: story.pdfSource || story.pdf,
-        coverage: [], related: related(story, stories.values())};
+        reason, coverage: [], related: related(story, stories.values())};
     }
     if (url === "/api/refresh") return {accepted: true};
     if (url === "/api/topics") topicAction(prefs, input);

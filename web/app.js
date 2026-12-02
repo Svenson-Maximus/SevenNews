@@ -45,7 +45,7 @@ function formattedDate(value, options = {month: "short", day: "numeric", year: "
 
 function view() {
   const [name, parameter] = (location.hash.slice(1) || "today").split("/");
-  const pages = ["today", "switzerland", "world", "learn", "philosophy", "newspaper", "geography", "java", "recall", "topics", "saved", "sources", "topic", "search"];
+  const pages = ["today", "switzerland", "world", "learn", "philosophy", "newspaper", "geography", "java", "recall", "topics", "saved", "sources", "topic", "search", "article", "reading"];
   return {name: pages.includes(name) ? name : "today", parameter};
 }
 
@@ -90,6 +90,10 @@ function meta(story) {
   if (story.kind && story.kind !== "Article") parts.push(story.kind);
   else if (story.starter) parts.push("Briefing note");
   return parts.filter(Boolean).map(escapeHTML).join(" <span aria-hidden='true'>·</span> ");
+}
+
+function privateArticleLink(story) {
+  return /^[a-f0-9]{24}$/.test(story.id) ? "http://localhost:8080/#article/" + story.id : "";
 }
 
 function bookmark(story, text = false) {
@@ -173,6 +177,7 @@ function today(overview) {
     + "Show " + Math.min(left, ADDITIONAL_PAGE_SIZE) + " more " + (left === 1 ? "story" : "stories") + "</button></div>" : "";
   return '<div class="page-intro today-intro"><div><h1>Your briefing</h1>'
     + '</div><nav class="edition-links" aria-label="Edition utilities"><a href="#sources">' + status + '</a>'
+    + (window.sevenNewsPages ? '<a href="#reading">In-page reading</a>' : "")
     + '<a href="#newspaper" aria-label="Print edition">Print</a></nav></div>'
     + newspaper.lead(overview.editorial)
     + '<aside class="workout-today"><strong>Today’s workout</strong><span id="workout-today">'
@@ -295,6 +300,22 @@ function render() {
     javaPractice.render(current.parameter);
     return;
   }
+  if (current.name === "article") {
+    if (!/^[a-f0-9]{24}$/.test(current.parameter)) {
+      content.innerHTML = '<p class="empty">Invalid article link.</p><a href="#today">Back to today’s briefing</a>';
+      return;
+    }
+    if (!content.querySelector(".article-entry")) {
+      content.innerHTML = '<div class="article-entry"><a href="#today">Back to today’s briefing</a></div>';
+    }
+    if (state.article?.id !== current.parameter) openStory(current.parameter);
+    return;
+  }
+  if (current.name === "reading") {
+    const stories = overview.articles.filter(story => story.pdf || story.blocks?.length);
+    content.innerHTML = listPage("In-page reading", stories, "Full articles and papers available in this edition.");
+    return;
+  }
   if (current.name === "newspaper") {
     newspaper.render(overview.editorial);
     return;
@@ -369,7 +390,9 @@ function renderReader(story) {
   }).join("");
   const library = story.mode === "restricted" || (story.mode === "preview" && story.kind !== "Article");
   const libraryURL = library && safeLink(state.overview.library);
-  const modes = {briefing: "Starter briefing", paper: "Open paper", restricted: "Subscription required", preview: "Article preview", link: "Publisher article"};
+  const modes = {full: "Full article", briefing: "Starter briefing", paper: "Open paper",
+    restricted: "Subscription required", preview: "Article preview", link: "Publisher article"};
+  const privateURL = window.sevenNewsPages && ["link", "preview"].includes(story.mode) && privateArticleLink(story);
   const coverage = story.coverage.map(item => {
     const url = safeLink(item.url);
     return url ? '<li><span>' + escapeHTML(item.source) + '</span><a href="' + url + '" target="_blank" rel="noopener noreferrer">'
@@ -390,7 +413,8 @@ function renderReader(story) {
     + '<button type="button" class="button secondary" data-action="rate" data-rating="1" aria-pressed="' + (current.rating === 1)
     + '">More like this</button><button type="button" class="button secondary" data-action="rate" data-rating="-1" aria-pressed="'
     + (current.rating === -1) + '">Less like this</button>'
-    + '<button type="button" class="button secondary" data-action="recall-article">Practice recall</button></div>'
+    + (blocks || story.summary ? '<button type="button" class="button secondary" data-action="recall-article">Practice recall</button>' : "")
+    + '</div>'
     + '<div class="reader-text">' + (story.summary && story.mode !== "full"
       ? (story.mode === "paper" || pdfSource ? "<h2>Abstract</h2>" : "") + "<p class='reader-lede'>" + escapeHTML(story.summary) + "</p>" : "")
     + blocks + (story.reason ? '<p class="reader-note">' + escapeHTML(story.reason) + "</p>" : "") + "</div>"
@@ -401,10 +425,12 @@ function renderReader(story) {
     + (libraryURL ? '<p><a class="button secondary" href="' + libraryURL + '" target="_blank" rel="noopener noreferrer">Open university library</a></p>'
       + '<p class="reader-note">Search the library for the title or DOI.</p>'
       : library ? '<p><button class="button secondary" type="button" data-action="library-setup">Set up university access</button></p>' : "")
-    + (coverage || related ? '<section class="coverage" id="coverage"><h2>Compare coverage</h2><ul>' + coverage + related + "</ul></section>" : "")
     + (sourceURL ? '<p class="reader-source"><a '
       + (window.sevenNewsPages ? 'class="button primary" ' : "") + 'href="' + sourceURL
-      + '" target="_blank" rel="noopener noreferrer">' + (window.sevenNewsPages ? "Read at source" : "Original source") + "</a></p>" : "");
+      + '" target="_blank" rel="noopener noreferrer">' + (window.sevenNewsPages ? "Read at source" : "Original source") + "</a>"
+      + (privateURL ? '<a class="button secondary" href="' + privateURL
+        + '" target="_blank" rel="noopener noreferrer">Open private reader on this computer</a>' : "") + "</p>" : "")
+    + (coverage || related ? '<section class="coverage" id="coverage"><h2>Compare coverage</h2><ul>' + coverage + related + "</ul></section>" : "");
 }
 
 async function openStory(id, coverage = false) {
@@ -481,6 +507,7 @@ reader.addEventListener("close", () => {
   state.article = null;
   if (state.pdf) URL.revokeObjectURL(state.pdf);
   state.pdf = "";
+  if (view().name === "article") location.hash = "today";
 });
 reader.addEventListener("click", event => {
   if (event.target === reader) {
